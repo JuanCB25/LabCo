@@ -122,27 +122,41 @@ public class InteraccionJugador : MonoBehaviour
         Vector3 puntoDeteccion = transform.position + Vector3.up * 0.7f + transform.forward * distanciaFrontal;
         Collider[] detectados = Physics.OverlapSphere(puntoDeteccion, radioDeteccion, capaObjetos);
 
-        // 1. PRIORIDAD: Buscar mesa cercana
+        // 1. PRIORIDAD: Buscar mesa cercana (priorizando DeliveryStation si está elevada sobre una mesa)
         MesaLaboratorio mesaCandidata = null;
         float distanciaMinima = float.MaxValue;
+        bool candidataEsEntrega = false;
 
         foreach (Collider col in detectados)
         {
             MesaLaboratorio mesa = col.GetComponentInParent<MesaLaboratorio>();
             if (mesa != null)
             {
-                float distAlSnap = Vector3.Distance(puntoDeteccion, mesa.SnapPoint.position);
-                if (distAlSnap <= distanciaMaxSnap && distAlSnap < distanciaMinima)
+                Vector3 posSnap = mesa.SnapPoint.position;
+                float distHorizontal = Vector2.Distance(
+                    new Vector2(puntoDeteccion.x, puntoDeteccion.z),
+                    new Vector2(posSnap.x, posSnap.z)
+                );
+                float diffVertical = Mathf.Abs(puntoDeteccion.y - posSnap.y);
+
+                if (distHorizontal <= distanciaMaxSnap && diffVertical <= 1.35f)
                 {
-                    distanciaMinima = distAlSnap;
-                    mesaCandidata = mesa;
+                    bool esEntrega = mesa is DeliveryStation;
+
+                    if ((esEntrega && !candidataEsEntrega) ||
+                        (esEntrega == candidataEsEntrega && distHorizontal < distanciaMinima))
+                    {
+                        distanciaMinima = distHorizontal;
+                        mesaCandidata = mesa;
+                        candidataEsEntrega = esEntrega;
+                    }
                 }
             }
         }
 
         if (mesaCandidata != null)
         {
-            // 1. Mesa libre: intentar colocar el objeto que llevamos
+            // 1. Mesa libre: intentar colocar o entregar el objeto que llevamos
             if (objetoEnMano != null && mesaCandidata.PuedeRecibirItem())
             {
                 RestaurarHoldPoint();
