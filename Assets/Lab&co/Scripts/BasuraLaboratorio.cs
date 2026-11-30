@@ -13,7 +13,6 @@ public class BasuraLaboratorio : MesaLaboratorio
     [SerializeField] private ParticleSystem particulasDescarte;
     [SerializeField] private AudioSource sonidoBasura;
 
-    // La basura nunca se queda ocupada con un objeto encima
     public override bool EstaOcupada => false;
     public override bool PuedeRecibirItem() => true;
     public override ItemRecogible RetirarItem() => null;
@@ -23,7 +22,6 @@ public class BasuraLaboratorio : MesaLaboratorio
     {
         if (item == null) return false;
 
-        // CASO 1: El jugador trae un Matraz -> Se vacía y el jugador lo conserva limpio en sus manos
         if (item.Tipo == ItemRecogible.TipoItem.Matraz)
         {
             MatrazQuimico matraz = item.GetComponent<MatrazQuimico>();
@@ -31,22 +29,31 @@ public class BasuraLaboratorio : MesaLaboratorio
             {
                 if (permitirVaciarCualquierContenido || matraz.EstaQuemado)
                 {
+                    if (OrderManager.Instance != null)
+                    {
+                        string motivo = matraz.EstaQuemado
+                            ? "Residuo quemado descartado"
+                            : "¡Reactivo desperdiciado en la basura!";
+                        OrderManager.Instance.RomperRacha(motivo);
+                    }
+
                     matraz.Vaciar();
                     ReproducirFeedback();
                 }
             }
 
-            // Devolvemos false para que InteraccionJugador NO suelte el matraz de las manos
             return false;
         }
 
-        // CASO 2: El jugador trae un Reactivo suelto -> Se elimina por completo
         if (destruirReactivosSueltos && item.Tipo == ItemRecogible.TipoItem.ReactivoVerde)
         {
+            if (OrderManager.Instance != null)
+            {
+                OrderManager.Instance.RomperRacha("¡Precursor tirado a la basura!");
+            }
+
             ReproducirFeedback();
             Destroy(item.gameObject);
-
-            // Devolvemos true para que InteraccionJugador libere las manos del jugador
             return true;
         }
 

@@ -32,12 +32,14 @@ public class MatrazQuimico : MonoBehaviour
 
     private MaterialPropertyBlock propBlock;
     private Coroutine corrutinaAnimacion;
+    private float tiempoDesdeCoccion = 0f;
 
     public EstadoMatraz EstadoActual => estadoActual;
     public bool EstaVacio => estadoActual == EstadoMatraz.Vacio;
     public bool TieneReactivo => estadoActual == EstadoMatraz.ConReactivo;
     public bool EstaCocinado => estadoActual == EstadoMatraz.Cocinado;
     public bool EstaQuemado => estadoActual == EstadoMatraz.Quemado;
+    public float TiempoDesdeCoccion => tiempoDesdeCoccion;
 
     void Awake()
     {
@@ -45,10 +47,19 @@ public class MatrazQuimico : MonoBehaviour
         ActualizarVisual();
     }
 
+    void Update()
+    {
+        if (estadoActual == EstadoMatraz.Cocinado)
+        {
+            tiempoDesdeCoccion += Time.deltaTime;
+        }
+    }
+
     public void LlenarConReactivo()
     {
         if (estadoActual != EstadoMatraz.Vacio) return;
         estadoActual = EstadoMatraz.ConReactivo;
+        tiempoDesdeCoccion = 0f;
         ActualizarVisual();
     }
 
@@ -56,6 +67,7 @@ public class MatrazQuimico : MonoBehaviour
     {
         if (estadoActual != EstadoMatraz.ConReactivo) return;
         estadoActual = EstadoMatraz.Cocinado;
+        tiempoDesdeCoccion = 0f;
         ActualizarVisual();
     }
 
@@ -66,7 +78,11 @@ public class MatrazQuimico : MonoBehaviour
         estadoActual = EstadoMatraz.Quemado;
         ActualizarVisual();
 
-        // Lanza una sacudida visual rápida para avisar al jugador de que se acaba de quemar
+        if (OrderManager.Instance != null)
+        {
+            OrderManager.Instance.RomperRacha("¡Lote quemado en el reactor!");
+        }
+
         if (corrutinaAnimacion != null) StopCoroutine(corrutinaAnimacion);
         corrutinaAnimacion = StartCoroutine(AnimacionQuemado());
     }
@@ -75,7 +91,6 @@ public class MatrazQuimico : MonoBehaviour
     {
         if (estadoActual == EstadoMatraz.Vacio) return;
 
-        // Si seguía ejecutándose la sacudida de quemado, la detenemos y restauramos escala
         if (corrutinaAnimacion != null)
         {
             StopCoroutine(corrutinaAnimacion);
@@ -84,12 +99,12 @@ public class MatrazQuimico : MonoBehaviour
         }
 
         estadoActual = EstadoMatraz.Vacio;
+        tiempoDesdeCoccion = 0f;
         ActualizarVisual();
     }
 
     private void ActualizarVisual()
     {
-        // Control de partículas de humo negro
         if (particulasHumoNegro != null)
         {
             if (estadoActual == EstadoMatraz.Quemado)
@@ -140,12 +155,10 @@ public class MatrazQuimico : MonoBehaviour
             float progreso = tiempo / duracionSacudida;
             float amortiguacion = 1f - progreso;
 
-            // Temblor lateral rápido
             float offsetX = Mathf.Sin(tiempo * 55f) * intensidadSacudida * amortiguacion;
             float offsetZ = Mathf.Cos(tiempo * 48f) * intensidadSacudida * amortiguacion;
             transform.localPosition = posicionLocalBase + new Vector3(offsetX, 0f, offsetZ);
 
-            // Pequeño hinchazón tipo "puff" al quemarse
             float factorEscala = 1f + Mathf.Sin(progreso * Mathf.PI) * 0.22f;
             transform.localScale = escalaBase * factorEscala;
 

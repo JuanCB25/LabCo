@@ -1,43 +1,80 @@
-
 using UnityEngine;
 
 public class OrderManager : MonoBehaviour
 {
+    public enum TipoFeedbackUI
+    {
+        Neutral,
+        Positivo,
+        Negativo,
+        DemandaUrgente
+    }
+
     public static OrderManager Instance { get; private set; }
 
     [Header("Estado del Pedido")]
     [SerializeField] private int pedidoActual = 1;
     [SerializeField] private bool pedidoCompletado = false;
 
-    [Header("Puntuacion del Pedido")]
-    [SerializeField] private int puntuacionObjetivo = 500;
-    [SerializeField] private int puntosRecetaCorrecta = 50;
-    [SerializeField] private int penalizacionSinCocinar = -50;
-    [SerializeField] private int penalizacionQuemado = -100;
+    [Header("Objetivo del Nivel")]
+    [SerializeField] private int puntuacionObjetivo = 50;
 
-    [Header("Caja de Entrga")]
+    [Header("Puntuación Base y Pureza")]
+    [SerializeField] private int puntosBaseEntrega = 10;
+    [SerializeField] private int bonoPurezaMaxima = 5;   // <= 4s desde cocción
+    [SerializeField] private int bonoPurezaMedia = 2;    // <= 8s desde cocción
+    [SerializeField] private float limitePurezaMaxima = 4f;
+    [SerializeField] private float limitePurezaMedia = 8f;
+
+    [Header("Racha de Cero Accidentes")]
+    [SerializeField] private int puntosPorRacha = 2;
+    [SerializeField] private int topeBonoRacha = 10;
+
+    [Header("Penalizaciones")]
+    [SerializeField] private int penalizacionSinCocinar = -25;
+    [SerializeField] private int penalizacionQuemado = -50;
+
+    [Header("Eventos de Demanda Urgente (x2)")]
+    [SerializeField] private bool activarEventosDemanda = true;
+    [SerializeField] private float intervaloEntreDemandas = 35f;
+    [SerializeField] private float duracionDemandaUrgente = 15f;
+    [SerializeField] private int multiplicadorDemanda = 2;
+
+    [Header("Caja de Entrega")]
     [SerializeField] private GameObject tapaCaja;
-
-    private int puntuacionActual = 0;
 
     [Header("Final del Nivel")]
     [SerializeField] private GameOverManager gameOverManager;
 
+    private int puntuacionActual = 0;
+    private int rachaLimpia = 0;
+    private int multiplicadorActual = 1;
+
+    private float temporizadorDemanda = 0f;
+    private float tiempoRestanteDemanda = 0f;
+
+    private string ultimoEvento = "Listo para producir";
+    private TipoFeedbackUI tipoUltimoEvento = TipoFeedbackUI.Neutral;
+    private float tiempoVisibleEvento = 0f;
+
     public int PedidoActual => pedidoActual;
     public bool PedidoCompletado => pedidoCompletado;
-
     public int PuntuacionActual => puntuacionActual;
     public int PuntuacionObjetivo => puntuacionObjetivo;
-
-    // Puntuacion mostrada en el contador.
-    // No permite mostrar valores negativos.
     public int PuntuacionVisible => Mathf.Max(0, puntuacionActual);
+
+    public int RachaLimpia => rachaLimpia;
+    public int BonoRachaActual => Mathf.Min(rachaLimpia * puntosPorRacha, topeBonoRacha);
+    public int MultiplicadorActual => multiplicadorActual;
+    public bool EsDemandaUrgenteActiva => multiplicadorActual > 1;
+    public float TiempoRestanteDemanda => tiempoRestanteDemanda;
+    public string UltimoEvento => ultimoEvento;
+    public TipoFeedbackUI TipoUltimoEvento => tipoUltimoEvento;
 
     private void Awake()
     {
-        if (tapaCaja != null){
+        if (tapaCaja != null)
             tapaCaja.SetActive(false);
-        }
 
         if (Instance != null && Instance != this)
         {
@@ -48,98 +85,182 @@ public class OrderManager : MonoBehaviour
         Instance = this;
 
         if (gameOverManager == null)
-        {
             gameOverManager = FindFirstObjectByType<GameOverManager>();
+    }
+
+    private void Update()
+    {
+        if (pedidoCompletado)
+            return;
+
+        // Temporizador de mensajes temporales en pantalla
+        if (tiempoVisibleEvento > 0f)
+        {
+            tiempoVisibleEvento -= Time.deltaTime;
+            if (tiempoVisibleEvento <= 0f)
+            {
+                if (EsDemandaUrgenteActiva)
+                {
+                    ultimoEvento = $"¡DEMANDA URGENTE x{multiplicadorActual}!";
+                    tipoUltimoEvento = TipoFeedbackUI.DemandaUrgente;
+                }
+                else
+                {
+                    ultimoEvento = "Broker en línea";
+                    tipoUltimoEvento = TipoFeedbackUI.Neutral;
+                }
+            }
+        }
+
+        // Ciclo automático de Demanda Urgente (x2)
+        if (!activarEventosDemanda)
+            return;
+
+        if (!EsDemandaUrgenteActiva)
+        {
+            temporizadorDemanda += Time.deltaTime;
+            if (temporizadorDemanda >= intervaloEntreDemandas)
+            {
+                ActivarDemandaUrgente();
+            }
+        }
+        else
+        {
+            tiempoRestanteDemanda -= Time.deltaTime;
+            if (tiempoRestanteDemanda <= 0f)
+            {
+                FinalizarDemandaUrgente();
+            }
         }
     }
 
-    public bool RegistrarEntrega(MatrazQuimico.EstadoMatraz estado)
+    private void ActivarDemandaUrgente()
     {
-        if (pedidoCompletado)
+        multiplicadorActual = Mathf.Max(2, multiplicadorDemanda);
+        tiempoRestanteDemanda = duracionDemandaUrgente;
+        temporizadorDemanda = 0f;
+
+        RegistrarMensajeUI($"¡DEMANDA DEL BROKER! PUNTOS x{multiplicadorActual}", TipoFeedbackUI.DemandaUrgente, 3.5f);
+        Debug.Log($"[Broker] ¡Demanda urgente activada! Multiplicador x{multiplicadorActual} durante {duracionDemandaUrgente}s.");
+    }
+
+    private void FinalizarDemandaUrgente()
+    {
+        multiplicadorActual = 1;
+        tiempoRestanteDemanda = 0f;
+        temporizadorDemanda = 0f;
+
+        RegistrarMensajeUI("Demanda urgente finalizada", TipoFeedbackUI.Neutral, 2.5f);
+    }
+
+    public bool RegistrarEntrega(MatrazQuimico matraz)
+    {
+        if (matraz == null || pedidoCompletado || matraz.EstaVacio)
             return false;
 
-        int puntos = 0;
-
-        switch (estado)
+        if (matraz.EstaCocinado)
         {
-            case MatrazQuimico.EstadoMatraz.Cocinado:
-                puntos = puntosRecetaCorrecta;
-                break;
+            int bonoPureza = 0;
+            string etiquetaPureza = "ESTÁNDAR";
 
-            case MatrazQuimico.EstadoMatraz.ConReactivo:
-                puntos = penalizacionSinCocinar;
-                break;
+            if (matraz.TiempoDesdeCoccion <= limitePurezaMaxima)
+            {
+                bonoPureza = bonoPurezaMaxima;
+                etiquetaPureza = "PUREZA MÁXIMA";
+            }
+            else if (matraz.TiempoDesdeCoccion <= limitePurezaMedia)
+            {
+                bonoPureza = bonoPurezaMedia;
+                etiquetaPureza = "ESTABLE";
+            }
 
-            case MatrazQuimico.EstadoMatraz.Quemado:
-                puntos = penalizacionQuemado;
-                break;
+            int bonoRacha = BonoRachaActual;
+            int puntosGanados = (puntosBaseEntrega + bonoPureza + bonoRacha) * multiplicadorActual;
 
-            case MatrazQuimico.EstadoMatraz.Vacio:
-                Debug.LogWarning("No se puede entregar un matraz vacío.");
-                return false;
+            puntuacionActual += puntosGanados;
+            rachaLimpia++;
+
+            string tagMulti = EsDemandaUrgenteActiva ? $" [x{multiplicadorActual}]" : "";
+            RegistrarMensajeUI($"+{puntosGanados} PTS ({etiquetaPureza}){tagMulti}", TipoFeedbackUI.Positivo, 3f);
+
+            Debug.Log($"[Entrega] +{puntosGanados} pts (Base {puntosBaseEntrega} + Pureza {bonoPureza} + Racha {bonoRacha} x{multiplicadorActual}) | Racha: {rachaLimpia} | Total: {puntuacionActual}/{puntuacionObjetivo}");
+
+            if (puntuacionActual >= puntuacionObjetivo)
+                FinalizarPedido();
+
+            return true;
         }
-        //NO DEBE BAJAR DE 0 PUNTOS
-        puntuacionActual = Mathf.Max(0, puntuacionActual + puntos);
 
-        Debug.Log(
-            "Entrega registrada: " + puntos +
-            " puntos. Puntuación actual: " +
-            puntuacionActual + "/" + puntuacionObjetivo
-        );
-
-        if (puntuacionActual >= puntuacionObjetivo)
-        {
-            FinalizarPedido();
-        }
+        // Entregas erróneas (crudo o quemado)
+        int penalizacion = matraz.EstaQuemado ? penalizacionQuemado : penalizacionSinCocinar;
+        puntuacionActual = Mathf.Max(0, puntuacionActual + penalizacion);
+        RomperRacha(matraz.EstaQuemado ? $"¡RESIDUO QUEMADO! {penalizacion} PTS" : $"¡SIN PROCESAR! {penalizacion} PTS");
 
         return true;
     }
 
+    public bool RegistrarEntrega(MatrazQuimico.EstadoMatraz estado)
+    {
+        if (pedidoCompletado || estado == MatrazQuimico.EstadoMatraz.Vacio)
+            return false;
+
+        if (estado == MatrazQuimico.EstadoMatraz.Cocinado)
+        {
+            int puntosGanados = (puntosBaseEntrega + BonoRachaActual) * multiplicadorActual;
+            puntuacionActual += puntosGanados;
+            rachaLimpia++;
+            RegistrarMensajeUI($"+{puntosGanados} PTS", TipoFeedbackUI.Positivo, 3f);
+
+            if (puntuacionActual >= puntuacionObjetivo)
+                FinalizarPedido();
+
+            return true;
+        }
+
+        int penalizacion = (estado == MatrazQuimico.EstadoMatraz.Quemado) ? penalizacionQuemado : penalizacionSinCocinar;
+        puntuacionActual = Mathf.Max(0, puntuacionActual + penalizacion);
+        RomperRacha($"¡ENTREGA FALLIDA! {penalizacion} PTS");
+        return true;
+    }
+
+    public void RomperRacha(string motivo)
+    {
+        rachaLimpia = 0;
+        RegistrarMensajeUI(motivo, TipoFeedbackUI.Negativo, 3f);
+        Debug.LogWarning($"[Racha Rota] {motivo}");
+    }
+
+    public void EstablecerMultiplicador(int nuevoMultiplicador)
+    {
+        multiplicadorActual = Mathf.Max(1, nuevoMultiplicador);
+    }
+
+    private void RegistrarMensajeUI(string mensaje, TipoFeedbackUI tipo, float duracion)
+    {
+        ultimoEvento = mensaje;
+        tipoUltimoEvento = tipo;
+        tiempoVisibleEvento = duracion;
+    }
+
     private void FinalizarPedido()
     {
-        if (tapaCaja != null){
-            tapaCaja.SetActive(true);
-            Debug.Log("TAPA ACTIVADA: " + tapaCaja.name);
-        }
-        else{
-            Debug.LogError("TAPA CAJA NO ASIGNADA");
-        }
         if (pedidoCompletado)
             return;
 
         if (gameOverManager == null)
-        {
             gameOverManager = FindFirstObjectByType<GameOverManager>();
-        }
 
         pedidoCompletado = true;
-        // Mostrar la tapa de la caja al completar el pedido
-        if (tapaCaja != null){
-            tapaCaja.SetActive(true);
-        }
-        else{
-            Debug.LogWarning("No se ha asignado la tapa de la caja.");
-        }
 
-        Debug.Log("¡Pedido " + pedidoActual + " completado!");
+        if (tapaCaja != null)
+            tapaCaja.SetActive(true);
 
         if (gameOverManager != null)
-        {
             gameOverManager.ShowLevelComplete();
-        }
-        else
-        {
-            Debug.LogError("No se encuentra el GameOverManager.");
-        }
     }
 
-    // Compatibilidad temporal con la DeliveryStation antigua.
-    // La estación actual solo llama a este método
-    // cuando el matraz está cocinado correctamente.
     public bool CompletarPedido()
     {
-        return RegistrarEntrega(
-            MatrazQuimico.EstadoMatraz.Cocinado
-        );
+        return RegistrarEntrega(MatrazQuimico.EstadoMatraz.Cocinado);
     }
 }

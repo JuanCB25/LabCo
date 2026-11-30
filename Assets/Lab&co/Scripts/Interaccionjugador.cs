@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 
 public class InteraccionJugador : MonoBehaviour
@@ -20,10 +21,50 @@ public class InteraccionJugador : MonoBehaviour
     [SerializeField] private float fuerzaLanzamiento = 8.5f;
     [SerializeField] private float anguloElevacion = 0.25f;
 
+    [Header("Animación de Lanzamiento")]
+    [SerializeField] private bool vincularHoldPointAMano = true;
+    [SerializeField] private Vector3 offsetEnMano = new Vector3(0.05f, 0.05f, 0.08f);
+    [Tooltip("Tiempo en segundos desde que empieza la animación hasta que suelta el matraz")]
+    [SerializeField] private float retrasoSoltarLanzamiento = 0.10f;
+
+    private bool estaLanzando = false;
     private ItemRecogible objetoEnMano;
+    private Animator animator;
+
+    private Transform manoDerecha;
+    private Transform padreOriginalHoldPoint;
+    private Vector3 posLocalOriginalHoldPoint;
+    private Quaternion rotLocalOriginalHoldPoint;
+
+    void Awake()
+    {
+        animator = GetComponentInChildren<Animator>();
+    }
+
+    void Start()
+    {
+        if (animator == null)
+        {
+            animator = GetComponentInChildren<Animator>();
+        }
+
+        if (animator != null)
+        {
+            manoDerecha = animator.GetBoneTransform(HumanBodyBones.RightHand);
+        }
+
+        if (holdPoint != null)
+        {
+            padreOriginalHoldPoint = holdPoint.parent;
+            posLocalOriginalHoldPoint = holdPoint.localPosition;
+            rotLocalOriginalHoldPoint = holdPoint.localRotation;
+        }
+    }
 
     void Update()
     {
+        if (Time.timeScale == 0f || estaLanzando) return;
+
         // Tecla de Interacción (Coger / Colocar / Soltar)
         if (EsTeclaInteractuarPulsada())
         {
@@ -127,8 +168,7 @@ public class InteraccionJugador : MonoBehaviour
         // 2. SEGUNDA OPCIÓN: Suelo
         if (objetoEnMano != null)
         {
-            objetoEnMano.Soltar();
-            objetoEnMano = null;
+            SoltarObjetoEnSuelo();
         }
         else
         {
@@ -148,11 +188,77 @@ public class InteraccionJugador : MonoBehaviour
         }
     }
 
+    private void SoltarObjetoEnSuelo()
+    {
+        if (objetoEnMano == null) return;
+
+        ItemRecogible item = objetoEnMano;
+        objetoEnMano = null;
+
+        item.Soltar();
+
+        // Posicionar por delante de la cápsula del jugador para evitar expulsión física por solapamiento
+        item.transform.position = transform.position + transform.forward * 0.65f + Vector3.up * 0.85f;
+
+        Rigidbody rb = item.GetComponent<Rigidbody>();
+        if (rb != null && !rb.isKinematic)
+        {
+            rb.linearVelocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
+        }
+    }
+
     private void LanzarObjeto()
     {
-        Vector3 dirLanzamiento = (transform.forward + Vector3.up * anguloElevacion).normalized;
-        objetoEnMano.Lanzar(dirLanzamiento, fuerzaLanzamiento);
-        objetoEnMano = null;
+        if (estaLanzando || objetoEnMano == null) return;
+        StartCoroutine(EjecutarLanzamientoConAnimacion());
+    }
+
+    private IEnumerator EjecutarLanzamientoConAnimacion()
+    {
+        estaLanzando = true;
+
+        if (vincularHoldPointAMano && manoDerecha != null && holdPoint != null)
+        {
+            holdPoint.SetParent(manoDerecha, false);
+            holdPoint.localPosition = offsetEnMano;
+            holdPoint.localRotation = Quaternion.identity;
+        }
+
+        if (animator != null)
+        {
+            animator.SetTrigger("Lanzar");
+        }
+
+        if (retrasoSoltarLanzamiento > 0f)
+        {
+            yield return new WaitForSeconds(retrasoSoltarLanzamiento);
+        }
+
+        if (objetoEnMano != null)
+        {
+            ItemRecogible item = objetoEnMano;
+            objetoEnMano = null;
+
+            Rigidbody rb = item.GetComponent<Rigidbody>();
+            if (rb != null && !rb.isKinematic)
+            {
+                rb.linearVelocity = Vector3.zero;
+                rb.angularVelocity = Vector3.zero;
+            }
+
+            Vector3 dirLanzamiento = (transform.forward + Vector3.up * anguloElevacion).normalized;
+            item.Lanzar(dirLanzamiento, fuerzaLanzamiento);
+        }
+
+        if (holdPoint != null && padreOriginalHoldPoint != null)
+        {
+            holdPoint.SetParent(padreOriginalHoldPoint, false);
+            holdPoint.localPosition = posLocalOriginalHoldPoint;
+            holdPoint.localRotation = rotLocalOriginalHoldPoint;
+        }
+
+        estaLanzando = false;
     }
 
     private void OnDrawGizmosSelected()
