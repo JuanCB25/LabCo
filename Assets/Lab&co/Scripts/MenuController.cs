@@ -21,13 +21,25 @@ public class MenuController : MonoBehaviour
     [SerializeField] private float velocidadFlotacionTitulo = 2f;
     [SerializeField] private float escalaBotonSeleccionado = 1.08f;
 
+    [Header("Panel de credenciales")]
+    [SerializeField] private GameObject panel_creditos;
+
+
     private int indiceNivelSeleccionado = 0;
     private Vector2 posicionBaseTitulo;
     private bool tieneTitulo = false;
 
     private void Start()
     {
+         if (panel_creditos != null)
+        {
+            panel_creditos.SetActive(false);
+        }
         Time.timeScale = 1f;
+         if (panel_creditos != null)
+        {
+            panel_creditos.SetActive(false);
+        }
 
         if (tituloTransform != null)
         {
@@ -50,10 +62,29 @@ public class MenuController : MonoBehaviour
         }
 
         ActualizarTextoNivel();
+        
     }
 
     private void Update()
     {
+        if (panel_creditos != null && panel_creditos.activeSelf)
+        {
+            // Cerrar con Enter o Enter del teclado numerico
+            if (Input.GetKeyDown(KeyCode.Return) ||
+                Input.GetKeyDown(KeyCode.KeypadEnter))
+            {
+                CerrarCreditos();
+            }
+
+            // Cerrar haciendo clic en cualquier parte
+            if (Input.GetMouseButtonDown(0))
+            {
+                CerrarCreditos();
+            }
+
+            // No ejecutar ninguna otra accion del menu
+            return;
+        }
         if (tieneTitulo)
         {
             float offsetY = Mathf.Sin(Time.time * velocidadFlotacionTitulo) * amplitudFlotacionTitulo;
@@ -76,6 +107,10 @@ public class MenuController : MonoBehaviour
 
     public void PlayGame()
     {
+         if (panel_creditos != null && panel_creditos.activeSelf)
+        {
+            return;
+        }
         string escenaObjetivo = "Level01_Sotano";
         if (escenasNiveles != null && indiceNivelSeleccionado < escenasNiveles.Length)
         {
@@ -116,10 +151,26 @@ public class MenuController : MonoBehaviour
     {
         Debug.Log("Cerrando Lab & co...");
 
-#if UNITY_EDITOR
-        UnityEditor.EditorApplication.isPlaying = false;
-#else
-        Application.Quit();
-#endif
+    #if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+    #else
+            Application.Quit();
+    #endif
+    }
+    public void creditos()
+    {
+        if (panel_creditos != null)
+        {
+            panel_creditos.SetActive(true);
+        }
+    }
+
+    // Ocultar el panel de creditos
+    public void CerrarCreditos()
+    {
+        if (panel_creditos != null)
+        {
+            panel_creditos.SetActive(false);
+        }
     }
 }
