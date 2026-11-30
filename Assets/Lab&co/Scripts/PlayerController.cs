@@ -16,9 +16,11 @@ public class PlayerController : MonoBehaviour
     [Header("Mando (Jugador 2)")]
     [SerializeField] private float deadzoneMando = 0.2f;
 
-    [Header("Gravedad y Suelo")]
+    [Header("Gravedad, Suelo y Colisiones")]
     [SerializeField] private float gravedad = -20f;
     [SerializeField] private float fuerzaPegadoSuelo = -2f;
+    [Tooltip("Evita que el jugador trepe encima de matraces u objetos del suelo")]
+    [SerializeField] private float alturaMaxEscalon = 0.05f;
 
     private CharacterController controller;
     private Animator animator;
@@ -28,6 +30,7 @@ public class PlayerController : MonoBehaviour
     void Awake()
     {
         controller = GetComponent<CharacterController>();
+        controller.stepOffset = alturaMaxEscalon;
         animator = GetComponentInChildren<Animator>();
     }
 
@@ -105,6 +108,24 @@ public class PlayerController : MonoBehaviour
             float objetivoSpeed = movimientoHorizontal.magnitude;
             velocidadAnimacion = Mathf.Lerp(velocidadAnimacion, objetivoSpeed, Time.deltaTime * 12f);
             animator.SetFloat("Speed", velocidadAnimacion);
+        }
+    }
+
+    private void OnControllerColliderHit(ControllerColliderHit hit)
+    {
+        // Si el jugador cae o queda encima de un matraz, lo desliza hacia un lado para evitar que se quede subido
+        if (hit.normal.y > 0.5f && hit.collider.GetComponentInParent<ItemRecogible>() != null)
+        {
+            Vector3 direccionDesvio = transform.position - hit.collider.bounds.center;
+            direccionDesvio.y = 0f;
+
+            if (direccionDesvio.sqrMagnitude < 0.001f)
+            {
+                direccionDesvio = -transform.forward;
+            }
+
+            direccionDesvio.Normalize();
+            controller.Move(direccionDesvio * velocidadNormal * Time.deltaTime);
         }
     }
 

@@ -1746,10 +1746,13 @@ MonoBehaviour:
   capaObjetos:
     serializedVersion: 2
     m_Bits: 4294967295
+  nombrePuntoAgarre: PuntoAgarre
+  offsetAgarrePorDefecto: {x: 0, y: -0.15, z: 0}
   fuerzaLanzamiento: 8
   anguloElevacion: 0.6
   vincularHoldPointAMano: 1
   offsetEnMano: {x: 0.05, y: 0.05, z: 0.08}
+  duracionAnimacionCoger: 0.25
   retrasoSoltarLanzamiento: 0.15
 --- !u!114 &238640651
 MonoBehaviour:
@@ -1770,6 +1773,7 @@ MonoBehaviour:
   deadzoneMando: 0.2
   gravedad: -20
   fuerzaPegadoSuelo: -2
+  alturaMaxEscalon: 0.3
 --- !u!143 &238640652
 CharacterController:
   m_ObjectHideFlags: 0
@@ -10975,6 +10979,7 @@ MonoBehaviour:
   deadzoneMando: 0.2
   gravedad: -20
   fuerzaPegadoSuelo: -2
+  alturaMaxEscalon: 0.3
 --- !u!143 &1650989872
 CharacterController:
   m_ObjectHideFlags: 0
@@ -11025,10 +11030,13 @@ MonoBehaviour:
   capaObjetos:
     serializedVersion: 2
     m_Bits: 4294967295
+  nombrePuntoAgarre: PuntoAgarre
+  offsetAgarrePorDefecto: {x: 0, y: -0.15, z: 0}
   fuerzaLanzamiento: 8
   anguloElevacion: 0.6
   vincularHoldPointAMano: 1
   offsetEnMano: {x: 0.05, y: 0.05, z: 0.08}
+  duracionAnimacionCoger: 0.25
   retrasoSoltarLanzamiento: 0.12
 --- !u!1 &1654716210
 GameObject:

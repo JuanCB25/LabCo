@@ -17,19 +17,28 @@ public class InteraccionJugador : MonoBehaviour
     [SerializeField] private float distanciaMaxSnap = 0.9f;
     [SerializeField] private LayerMask capaObjetos;
 
+    [Header("Agarre en Boca / Cuello")]
+    [Tooltip("Nombre del objeto hijo dentro del prefab que marca dónde se agarra (ej. la boca del matraz)")]
+    [SerializeField] private string nombrePuntoAgarre = "PuntoAgarre";
+    [Tooltip("Desplazamiento usado si el prefab no tiene un hijo llamado PuntoAgarre")]
+    [SerializeField] private Vector3 offsetAgarrePorDefecto = new Vector3(0f, -0.15f, 0f);
+
     [Header("Lanzamiento")]
     [SerializeField] private float fuerzaLanzamiento = 8.5f;
     [SerializeField] private float anguloElevacion = 0.25f;
 
-    [Header("Animación de Lanzamiento")]
+    [Header("Animaciones de Mano")]
     [SerializeField] private bool vincularHoldPointAMano = true;
     [SerializeField] private Vector3 offsetEnMano = new Vector3(0.05f, 0.05f, 0.08f);
-    [Tooltip("Tiempo en segundos desde que empieza la animación hasta que suelta el matraz")]
-    [SerializeField] private float retrasoSoltarLanzamiento = 0.10f;
+    [Tooltip("Tiempo en segundos que el matraz sigue a la mano al cogerlo antes de volver al frente")]
+    [SerializeField] private float duracionAnimacionCoger = 0.25f;
+    [Tooltip("Tiempo en segundos desde que empieza la animación hasta que suelta el matraz al lanzar")]
+    [SerializeField] private float retrasoSoltarLanzamiento = 0.12f;
 
     private bool estaLanzando = false;
     private ItemRecogible objetoEnMano;
     private Animator animator;
+    private Coroutine corrutinaCoger;
 
     private Transform manoDerecha;
     private Transform padreOriginalHoldPoint;
@@ -136,6 +145,7 @@ public class InteraccionJugador : MonoBehaviour
             // 1. Mesa libre: intentar colocar el objeto que llevamos
             if (objetoEnMano != null && mesaCandidata.PuedeRecibirItem())
             {
+                RestaurarHoldPoint();
                 if (mesaCandidata.ColocarItem(objetoEnMano))
                 {
                     objetoEnMano = null;
@@ -151,8 +161,7 @@ public class InteraccionJugador : MonoBehaviour
                 ItemRecogible itemObtenido = mesaCandidata.RetirarItem();
                 if (itemObtenido != null)
                 {
-                    objetoEnMano = itemObtenido;
-                    objetoEnMano.Coger(holdPoint);
+                    CogerItemEnMano(itemObtenido);
                 }
                 return;
             }
@@ -180,17 +189,107 @@ public class InteraccionJugador : MonoBehaviour
                 ItemRecogible itemSuelo = col.GetComponentInParent<ItemRecogible>();
                 if (itemSuelo != null)
                 {
-                    objetoEnMano = itemSuelo;
-                    objetoEnMano.Coger(holdPoint);
+                    CogerItemEnMano(itemSuelo);
                     return;
                 }
             }
         }
     }
 
+    private void CogerItemEnMano(ItemRecogible item)
+    {
+        if (item == null || holdPoint == null) return;
+
+        objetoEnMano = item;
+        objetoEnMano.Coger(holdPoint);
+
+        // Alinear la boca/cuello del matraz con el holdPoint
+        Transform puntoAgarre = BuscarPuntoAgarre(objetoEnMano.transform, nombrePuntoAgarre);
+        if (puntoAgarre != null)
+        {
+            objetoEnMano.transform.position += holdPoint.position - puntoAgarre.position;
+        }
+        else
+        {
+            objetoEnMano.transform.localPosition += offsetAgarrePorDefecto;
+        }
+
+        IniciarAnimacionCoger();
+    }
+
+    private Transform BuscarPuntoAgarre(Transform raiz, string nombreBuscado)
+    {
+        if (raiz == null || string.IsNullOrEmpty(nombreBuscado)) return null;
+
+        foreach (Transform hijo in raiz.GetComponentsInChildren<Transform>(true))
+        {
+            if (hijo != raiz && hijo.name == nombreBuscado)
+            {
+                return hijo;
+            }
+        }
+        return null;
+    }
+
+    private void IniciarAnimacionCoger()
+    {
+        if (animator != null)
+        {
+            animator.SetTrigger("Coger");
+        }
+
+        if (vincularHoldPointAMano && manoDerecha != null && holdPoint != null)
+        {
+            if (corrutinaCoger != null)
+            {
+                StopCoroutine(corrutinaCoger);
+            }
+            corrutinaCoger = StartCoroutine(EjecutarAnimacionCoger());
+        }
+    }
+
+    private IEnumerator EjecutarAnimacionCoger()
+    {
+        VincularHoldPointAMano();
+
+        if (duracionAnimacionCoger > 0f)
+        {
+            yield return new WaitForSeconds(duracionAnimacionCoger);
+        }
+
+        RestaurarHoldPoint();
+    }
+
+    private void VincularHoldPointAMano()
+    {
+        if (!vincularHoldPointAMano || manoDerecha == null || holdPoint == null) return;
+
+        holdPoint.SetParent(manoDerecha, false);
+        holdPoint.localPosition = offsetEnMano;
+        holdPoint.localRotation = Quaternion.identity;
+    }
+
+    private void RestaurarHoldPoint()
+    {
+        if (corrutinaCoger != null)
+        {
+            StopCoroutine(corrutinaCoger);
+            corrutinaCoger = null;
+        }
+
+        if (holdPoint != null && padreOriginalHoldPoint != null)
+        {
+            holdPoint.SetParent(padreOriginalHoldPoint, false);
+            holdPoint.localPosition = posLocalOriginalHoldPoint;
+            holdPoint.localRotation = rotLocalOriginalHoldPoint;
+        }
+    }
+
     private void SoltarObjetoEnSuelo()
     {
         if (objetoEnMano == null) return;
+
+        RestaurarHoldPoint();
 
         ItemRecogible item = objetoEnMano;
         objetoEnMano = null;
@@ -218,12 +317,13 @@ public class InteraccionJugador : MonoBehaviour
     {
         estaLanzando = true;
 
-        if (vincularHoldPointAMano && manoDerecha != null && holdPoint != null)
+        if (corrutinaCoger != null)
         {
-            holdPoint.SetParent(manoDerecha, false);
-            holdPoint.localPosition = offsetEnMano;
-            holdPoint.localRotation = Quaternion.identity;
+            StopCoroutine(corrutinaCoger);
+            corrutinaCoger = null;
         }
+
+        VincularHoldPointAMano();
 
         if (animator != null)
         {
@@ -251,13 +351,7 @@ public class InteraccionJugador : MonoBehaviour
             item.Lanzar(dirLanzamiento, fuerzaLanzamiento);
         }
 
-        if (holdPoint != null && padreOriginalHoldPoint != null)
-        {
-            holdPoint.SetParent(padreOriginalHoldPoint, false);
-            holdPoint.localPosition = posLocalOriginalHoldPoint;
-            holdPoint.localRotation = rotLocalOriginalHoldPoint;
-        }
-
+        RestaurarHoldPoint();
         estaLanzando = false;
     }
 
