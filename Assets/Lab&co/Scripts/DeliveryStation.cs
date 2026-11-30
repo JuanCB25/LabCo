@@ -1,42 +1,39 @@
-
 using UnityEngine;
 
 public class DeliveryStation : MesaLaboratorio
 {
+    [Header("Validación de Entrega")]
+    [Tooltip("Si está activo, rechaza matraces con reactivo verde sin pasar por el reactor en vez de penalizar y destruirlos")]
+    [SerializeField] private bool rechazarSinCocinar = true;
+
     public override bool ColocarItem(ItemRecogible item)
     {
         if (item == null || EstaOcupada)
             return false;
 
-        // Comprobar que el objeto es un matraz
         MatrazQuimico matraz = item.GetComponent<MatrazQuimico>();
-
         if (matraz == null)
+            return false;
+
+        if (matraz.EstaVacio)
+            return false;
+
+        if (rechazarSinCocinar && matraz.TieneReactivo)
         {
-            Debug.Log("La estación de entrega solo acepta matraces.");
+            Debug.Log("[DeliveryStation] El compuesto aún no ha pasado por el reactor.");
             return false;
         }
 
-        // Comprobar que existe el gestor de pedidos
         if (OrderManager.Instance == null)
         {
-            Debug.LogError("No se encuentra el OrderManager.");
+            Debug.LogError("No se encuentra el OrderManager en la escena.");
             return false;
         }
 
-        // Registrar la entrega según el estado del matraz
-        MatrazQuimico.EstadoMatraz estado = matraz.EstadoActual;
-
-        if (!OrderManager.Instance.RegistrarEntrega(estado))
-        {
+        if (!OrderManager.Instance.RegistrarEntrega(matraz))
             return false;
-        }
 
-        Debug.Log("Matraz entregado. Estado: " + estado);
-
-        // Consumir el objeto entregado
         Destroy(item.gameObject);
-
         return true;
     }
 }

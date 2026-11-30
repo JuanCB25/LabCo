@@ -16,20 +16,27 @@ public class PlayerController : MonoBehaviour
     [Header("Mando (Jugador 2)")]
     [SerializeField] private float deadzoneMando = 0.2f;
 
-    [Header("Gravedad y Suelo")]
+    [Header("Gravedad, Suelo y Colisiones")]
     [SerializeField] private float gravedad = -20f;
     [SerializeField] private float fuerzaPegadoSuelo = -2f;
+    [Tooltip("Evita que el jugador trepe encima de matraces u objetos del suelo")]
+    [SerializeField] private float alturaMaxEscalon = 0.05f;
 
     private CharacterController controller;
+    private Animator animator;
     private Vector3 velocidadVertical;
+    private float velocidadAnimacion;
 
     void Awake()
     {
         controller = GetComponent<CharacterController>();
+        controller.stepOffset = alturaMaxEscalon;
+        animator = GetComponentInChildren<Animator>();
     }
 
     void Update()
     {
+        if (Time.timeScale == 0f) return;
         Mover();
     }
 
@@ -41,7 +48,6 @@ public class PlayerController : MonoBehaviour
 
         if (rol == RolJugador.Jugador1)
         {
-            // TECLADO (Jugador 1)
             if (Input.GetKey(KeyCode.W)) vertical += 1f;
             if (Input.GetKey(KeyCode.S)) vertical -= 1f;
             if (Input.GetKey(KeyCode.D)) horizontal += 1f;
@@ -51,11 +57,9 @@ public class PlayerController : MonoBehaviour
         }
         else
         {
-            // MANDO - Stick Izquierdo (Jugador 2)
             horizontal = Input.GetAxisRaw("Mando_Horizontal");
             vertical = Input.GetAxisRaw("Mando_Vertical");
 
-            // Respaldo con flechas del teclado si no se mueve el stick
             if (Mathf.Abs(horizontal) < deadzoneMando && Mathf.Abs(vertical) < deadzoneMando)
             {
                 horizontal = 0f;
@@ -66,7 +70,6 @@ public class PlayerController : MonoBehaviour
                 if (Input.GetKey(KeyCode.LeftArrow)) horizontal -= 1f;
             }
 
-            // Esprintar con RB/R1 (Joystick1Button5), LB/L1 (Joystick1Button4) o Shift Derecho
             estaEsprintando = Input.GetKey(KeyCode.Joystick1Button5) ||
                               Input.GetKey(KeyCode.Joystick1Button4) ||
                               Input.GetKey(KeyCode.RightShift);
@@ -99,10 +102,44 @@ public class PlayerController : MonoBehaviour
 
         Vector3 movimientoFinal = (movimientoHorizontal + velocidadVertical) * Time.deltaTime;
         controller.Move(movimientoFinal);
+
+        if (animator != null)
+        {
+            float objetivoSpeed = movimientoHorizontal.magnitude;
+            velocidadAnimacion = Mathf.Lerp(velocidadAnimacion, objetivoSpeed, Time.deltaTime * 12f);
+            animator.SetFloat("Speed", velocidadAnimacion);
+        }
+    }
+
+    private void OnControllerColliderHit(ControllerColliderHit hit)
+    {
+        // Si el jugador cae o queda encima de un matraz, lo desliza hacia un lado para evitar que se quede subido
+        if (hit.normal.y > 0.5f && hit.collider.GetComponentInParent<ItemRecogible>() != null)
+        {
+            Vector3 direccionDesvio = transform.position - hit.collider.bounds.center;
+            direccionDesvio.y = 0f;
+
+            if (direccionDesvio.sqrMagnitude < 0.001f)
+            {
+                direccionDesvio = -transform.forward;
+            }
+
+            direccionDesvio.Normalize();
+            controller.Move(direccionDesvio * velocidadNormal * Time.deltaTime);
+        }
     }
 
     public void ConfigurarRol(RolJugador nuevoRol)
     {
         rol = nuevoRol;
+    }
+
+    // Receptores para los eventos incrustados en Walk_N y Run_N de Starter Assets
+    private void OnFootstep(AnimationEvent animationEvent)
+    {
+    }
+
+    private void OnLand(AnimationEvent animationEvent)
+    {
     }
 }

@@ -7,7 +7,8 @@ public class ItemRecogible : MonoBehaviour
     {
         Otro,
         Matraz,
-        ReactivoVerde
+        ReactivoVerde,
+        ReactivoAzul
     }
 
     [Header("Clasificación del Ítem")]
@@ -99,7 +100,6 @@ public class ItemRecogible : MonoBehaviour
 
             if (impactoDesdeArriba || alturaValida)
             {
-                // Si se lanza un reactivo verde encima de una mesa con matraz vacío, se vierte directo
                 ItemRecogible referenciaPropia = this;
                 if (mesa.IntentarCombinarConItem(ref referenciaPropia))
                 {

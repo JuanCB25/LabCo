@@ -78,35 +78,47 @@ public class MesaLaboratorio : MonoBehaviour
         return itemRetirado;
     }
 
-    // Permite verter el reactivo verde dentro de un matraz vacío sobre la mesa
     public virtual bool IntentarCombinarConItem(ref ItemRecogible itemEntrante)
     {
         if (itemActual == null || itemEntrante == null) return false;
 
-        // Caso 1: Hay un matraz vacío en la mesa y el jugador trae el reactivo verde
-        if (itemActual.Tipo == ItemRecogible.TipoItem.Matraz && itemEntrante.Tipo == ItemRecogible.TipoItem.ReactivoVerde)
+        // Caso 1: Matraz en la mesa + reactivo en la mano del jugador
+        if (itemActual.Tipo == ItemRecogible.TipoItem.Matraz)
         {
             MatrazQuimico matraz = itemActual.GetComponent<MatrazQuimico>();
-            if (matraz != null && matraz.EstaVacio)
+            if (matraz != null && IntentarAplicarReactivo(matraz, itemEntrante.Tipo))
             {
-                matraz.LlenarConReactivo();
                 Destroy(itemEntrante.gameObject);
                 itemEntrante = null;
                 return true;
             }
         }
 
-        // Caso 2: Hay un reactivo verde en la mesa y el jugador trae un matraz vacío
-        if (itemActual.Tipo == ItemRecogible.TipoItem.ReactivoVerde && itemEntrante.Tipo == ItemRecogible.TipoItem.Matraz)
+        // Caso 2: Reactivo en la mesa + matraz en la mano del jugador
+        if (itemEntrante.Tipo == ItemRecogible.TipoItem.Matraz)
         {
             MatrazQuimico matraz = itemEntrante.GetComponent<MatrazQuimico>();
-            if (matraz != null && matraz.EstaVacio)
+            if (matraz != null && IntentarAplicarReactivo(matraz, itemActual.Tipo))
             {
-                matraz.LlenarConReactivo();
                 ItemRecogible reactivoConsumido = RetirarItem();
                 if (reactivoConsumido != null) Destroy(reactivoConsumido.gameObject);
                 return true;
             }
+        }
+
+        return false;
+    }
+
+    private bool IntentarAplicarReactivo(MatrazQuimico matraz, ItemRecogible.TipoItem tipoReactivo)
+    {
+        if (tipoReactivo == ItemRecogible.TipoItem.ReactivoVerde)
+        {
+            return matraz.AgregarReactivoVerde();
+        }
+
+        if (tipoReactivo == ItemRecogible.TipoItem.ReactivoAzul)
+        {
+            return matraz.AgregarReactivoAzul();
         }
 
         return false;
