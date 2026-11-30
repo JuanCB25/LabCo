@@ -6,8 +6,11 @@ public class MatrazQuimico : MonoBehaviour
     public enum EstadoMatraz
     {
         Vacio,
-        ConReactivo,
-        Cocinado,
+        ConReactivoVerde,     // Verde sin cocinar (Nivel 1 y base de Nivel 2)
+        MezclaBinariaCruda,   // Verde + Azul sin cocinar (Receta 2 pre-reactor)
+        CocinadoEstandar,     // Verde cocinado (Receta 1, o paso intermedio de Receta 3)
+        CocinadoBinario,      // Verde + Azul cocinado (Receta 2 lista)
+        CocinadoCatalizado,   // Verde cocinado + Azul post-reactor (Receta 3 lista)
         Quemado
     }
 
@@ -21,7 +24,10 @@ public class MatrazQuimico : MonoBehaviour
 
     [Header("Colores por Estado")]
     [SerializeField] private Color colorReactivoVerde = new Color(0.15f, 0.95f, 0.25f, 0.9f);
+    [SerializeField] private Color colorMezclaBinariaCruda = new Color(0.55f, 0.35f, 0.95f, 0.9f);
     [SerializeField] private Color colorCocinado = new Color(0f, 0.85f, 1f, 0.95f);
+    [SerializeField] private Color colorCocinadoBinario = new Color(0.9f, 0.15f, 0.95f, 0.95f);
+    [SerializeField] private Color colorCocinadoCatalizado = new Color(1f, 0.8f, 0.1f, 0.95f);
     [SerializeField] private Color colorQuemado = new Color(0.12f, 0.1f, 0.1f, 0.98f);
 
     [Header("Efectos y Animación de Quemado")]
@@ -36,8 +42,10 @@ public class MatrazQuimico : MonoBehaviour
 
     public EstadoMatraz EstadoActual => estadoActual;
     public bool EstaVacio => estadoActual == EstadoMatraz.Vacio;
-    public bool TieneReactivo => estadoActual == EstadoMatraz.ConReactivo;
-    public bool EstaCocinado => estadoActual == EstadoMatraz.Cocinado;
+    public bool TieneReactivo => estadoActual == EstadoMatraz.ConReactivoVerde || estadoActual == EstadoMatraz.MezclaBinariaCruda;
+    public bool EstaCocinado => estadoActual == EstadoMatraz.CocinadoEstandar ||
+                                estadoActual == EstadoMatraz.CocinadoBinario ||
+                                estadoActual == EstadoMatraz.CocinadoCatalizado;
     public bool EstaQuemado => estadoActual == EstadoMatraz.Quemado;
     public float TiempoDesdeCoccion => tiempoDesdeCoccion;
 
@@ -49,26 +57,62 @@ public class MatrazQuimico : MonoBehaviour
 
     void Update()
     {
-        if (estadoActual == EstadoMatraz.Cocinado)
+        if (EstaCocinado)
         {
             tiempoDesdeCoccion += Time.deltaTime;
         }
     }
 
-    public void LlenarConReactivo()
+    public bool AgregarReactivoVerde()
     {
-        if (estadoActual != EstadoMatraz.Vacio) return;
-        estadoActual = EstadoMatraz.ConReactivo;
+        if (estadoActual != EstadoMatraz.Vacio) return false;
+
+        estadoActual = EstadoMatraz.ConReactivoVerde;
         tiempoDesdeCoccion = 0f;
         ActualizarVisual();
+        return true;
+    }
+
+    public bool AgregarReactivoAzul()
+    {
+        if (estadoActual == EstadoMatraz.ConReactivoVerde)
+        {
+            estadoActual = EstadoMatraz.MezclaBinariaCruda;
+            tiempoDesdeCoccion = 0f;
+            ActualizarVisual();
+            return true;
+        }
+
+        if (estadoActual == EstadoMatraz.CocinadoEstandar)
+        {
+            estadoActual = EstadoMatraz.CocinadoCatalizado;
+            tiempoDesdeCoccion = 0f;
+            ActualizarVisual();
+            return true;
+        }
+
+        return false;
+    }
+
+    public void LlenarConReactivo()
+    {
+        AgregarReactivoVerde();
     }
 
     public void CompletarCoccion()
     {
-        if (estadoActual != EstadoMatraz.ConReactivo) return;
-        estadoActual = EstadoMatraz.Cocinado;
-        tiempoDesdeCoccion = 0f;
-        ActualizarVisual();
+        if (estadoActual == EstadoMatraz.ConReactivoVerde)
+        {
+            estadoActual = EstadoMatraz.CocinadoEstandar;
+            tiempoDesdeCoccion = 0f;
+            ActualizarVisual();
+        }
+        else if (estadoActual == EstadoMatraz.MezclaBinariaCruda)
+        {
+            estadoActual = EstadoMatraz.CocinadoBinario;
+            tiempoDesdeCoccion = 0f;
+            ActualizarVisual();
+        }
     }
 
     public void Quemar()
@@ -134,8 +178,27 @@ public class MatrazQuimico : MonoBehaviour
             if (propBlock == null) propBlock = new MaterialPropertyBlock();
 
             Color colorObjetivo = colorReactivoVerde;
-            if (estadoActual == EstadoMatraz.Cocinado) colorObjetivo = colorCocinado;
-            else if (estadoActual == EstadoMatraz.Quemado) colorObjetivo = colorQuemado;
+            switch (estadoActual)
+            {
+                case EstadoMatraz.ConReactivoVerde:
+                    colorObjetivo = colorReactivoVerde;
+                    break;
+                case EstadoMatraz.MezclaBinariaCruda:
+                    colorObjetivo = colorMezclaBinariaCruda;
+                    break;
+                case EstadoMatraz.CocinadoEstandar:
+                    colorObjetivo = colorCocinado;
+                    break;
+                case EstadoMatraz.CocinadoBinario:
+                    colorObjetivo = colorCocinadoBinario;
+                    break;
+                case EstadoMatraz.CocinadoCatalizado:
+                    colorObjetivo = colorCocinadoCatalizado;
+                    break;
+                case EstadoMatraz.Quemado:
+                    colorObjetivo = colorQuemado;
+                    break;
+            }
 
             rendererLiquido.GetPropertyBlock(propBlock);
             propBlock.SetColor("_BaseColor", colorObjetivo);

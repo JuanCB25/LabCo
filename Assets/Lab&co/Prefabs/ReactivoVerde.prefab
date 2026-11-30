@@ -105,7 +105,7 @@ GameObject:
   - component: {fileID: -6642350985270382041}
   - component: {fileID: 6350411610222927406}
   m_Layer: 0
-  m_Name: MezclaRadioactiva
+  m_Name: ReactivoVerde
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

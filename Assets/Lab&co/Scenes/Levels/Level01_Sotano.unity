@@ -910,10 +910,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e80efceacdb2431438e414cf1b536be5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::OrderManager
+  recetasDisponibles: 00000000
+  ordenAleatorio: 0
   pedidoActual: 1
   pedidoCompletado: 0
   puntuacionObjetivo: 50
   puntosBaseEntrega: 10
+  bonoRecetaCompleja: 5
   bonoPurezaMaxima: 5
   bonoPurezaMedia: 2
   limitePurezaMaxima: 4
@@ -922,6 +925,7 @@ MonoBehaviour:
   topeBonoRacha: 10
   penalizacionSinCocinar: -25
   penalizacionQuemado: -50
+  penalizacionRecetaIncorrecta: -15
   activarEventosDemanda: 1
   intervaloEntreDemandas: 35
   duracionDemandaUrgente: 15
@@ -5654,8 +5658,8 @@ Transform:
   m_GameObject: {fileID: 931764384}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: 1, z: -0, w: 0}
-  m_LocalPosition: {x: 0.1134119, y: 0.695997, z: 0.80716276}
-  m_LocalScale: {x: 2, y: 1.5, z: 1.5}
+  m_LocalPosition: {x: 0, y: 1, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1945271244}
@@ -9802,6 +9806,7 @@ GameObject:
   - component: {fileID: 1443751224}
   - component: {fileID: 1443751226}
   - component: {fileID: 1443751225}
+  - component: {fileID: 1443751227}
   m_Layer: 5
   m_Name: RecipeHUD
   m_TagString: Untagged
@@ -9869,6 +9874,22 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1443751223}
   m_CullTransparentMesh: 1
+--- !u!114 &1443751227
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1443751223}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 37d206f90c4653942b219445e00d72d2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RecipeHUDController
+  tituloReceta: {fileID: 0}
+  filasIngredientes:
+  - {fileID: 0}
+  - {fileID: 0}
 --- !u!1 &1447931305
 GameObject:
   m_ObjectHideFlags: 0
@@ -13831,15 +13852,15 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: -4216859302048453862, guid: b08ef7d6178f62742af62250667c0dff, type: 3}
       propertyPath: m_LocalScale.x
-      value: 1.5
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: -4216859302048453862, guid: b08ef7d6178f62742af62250667c0dff, type: 3}
       propertyPath: m_LocalScale.y
-      value: 1.5
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: -4216859302048453862, guid: b08ef7d6178f62742af62250667c0dff, type: 3}
       propertyPath: m_LocalScale.z
-      value: 1.5
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: -4216859302048453862, guid: b08ef7d6178f62742af62250667c0dff, type: 3}
       propertyPath: m_LocalPosition.x

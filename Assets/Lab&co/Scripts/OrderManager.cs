@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public class OrderManager : MonoBehaviour
 {
@@ -10,19 +12,35 @@ public class OrderManager : MonoBehaviour
         DemandaUrgente
     }
 
+    public enum TipoReceta
+    {
+        CompuestoEstandar,  // Nivel 1 y 2: Matraz + Verde -> Reactor
+        SintesisBinaria,    // Nivel 2: Matraz + Verde + Azul -> Reactor
+        SueroCatalizado     // Nivel 2: Matraz + Verde -> Reactor -> Azul
+    }
+
     public static OrderManager Instance { get; private set; }
+
+    [Header("Recetas Activas en este Nivel")]
+    [Tooltip("Nivel 1: CompuestoEstandar. Nivel 2: CompuestoEstandar, SintesisBinaria y SueroCatalizado")]
+    [SerializeField] private List<TipoReceta> recetasDisponibles = new List<TipoReceta>
+    {
+        TipoReceta.CompuestoEstandar
+    };
+    [SerializeField] private bool ordenAleatorio = false;
 
     [Header("Estado del Pedido")]
     [SerializeField] private int pedidoActual = 1;
     [SerializeField] private bool pedidoCompletado = false;
 
     [Header("Objetivo del Nivel")]
-    [SerializeField] private int puntuacionObjetivo = 50;
+    [SerializeField] private int puntuacionObjetivo = 200;
 
     [Header("Puntuación Base y Pureza")]
     [SerializeField] private int puntosBaseEntrega = 10;
-    [SerializeField] private int bonoPurezaMaxima = 5;   // <= 4s desde cocción
-    [SerializeField] private int bonoPurezaMedia = 2;    // <= 8s desde cocción
+    [SerializeField] private int bonoRecetaCompleja = 5;
+    [SerializeField] private int bonoPurezaMaxima = 5;
+    [SerializeField] private int bonoPurezaMedia = 2;
     [SerializeField] private float limitePurezaMaxima = 4f;
     [SerializeField] private float limitePurezaMedia = 8f;
 
@@ -33,6 +51,7 @@ public class OrderManager : MonoBehaviour
     [Header("Penalizaciones")]
     [SerializeField] private int penalizacionSinCocinar = -25;
     [SerializeField] private int penalizacionQuemado = -50;
+    [SerializeField] private int penalizacionRecetaIncorrecta = -15;
 
     [Header("Eventos de Demanda Urgente (x2)")]
     [SerializeField] private bool activarEventosDemanda = true;
@@ -49,6 +68,8 @@ public class OrderManager : MonoBehaviour
     private int puntuacionActual = 0;
     private int rachaLimpia = 0;
     private int multiplicadorActual = 1;
+    private int indiceRecetaActual = 0;
+    private TipoReceta recetaActualPedida = TipoReceta.CompuestoEstandar;
 
     private float temporizadorDemanda = 0f;
     private float tiempoRestanteDemanda = 0f;
@@ -61,7 +82,8 @@ public class OrderManager : MonoBehaviour
     public bool PedidoCompletado => pedidoCompletado;
     public int PuntuacionActual => puntuacionActual;
     public int PuntuacionObjetivo => puntuacionObjetivo;
-    public int PuntuacionVisible => Mathf.Max(0, puntuacionActual);
+    public int PuntuacionVisible => puntuacionActual;
+    public TipoReceta RecetaActualPedida => recetaActualPedida;
 
     public int RachaLimpia => rachaLimpia;
     public int BonoRachaActual => Mathf.Min(rachaLimpia * puntosPorRacha, topeBonoRacha);
@@ -86,6 +108,27 @@ public class OrderManager : MonoBehaviour
 
         if (gameOverManager == null)
             gameOverManager = FindFirstObjectByType<GameOverManager>();
+
+        if (recetasDisponibles == null)
+            recetasDisponibles = new List<TipoReceta>();
+
+        // Si estamos en el Nivel 2 y la lista del Inspector solo tiene 1 receta, activamos las 3
+        string nombreEscena = SceneManager.GetActiveScene().name;
+        if (recetasDisponibles.Count <= 1 && (nombreEscena.Contains("Level02") || nombreEscena.Contains("Nivel2")))
+        {
+            recetasDisponibles = new List<TipoReceta>
+            {
+                TipoReceta.CompuestoEstandar,
+                TipoReceta.SintesisBinaria,
+                TipoReceta.SueroCatalizado
+            };
+        }
+        else if (recetasDisponibles.Count == 0)
+        {
+            recetasDisponibles.Add(TipoReceta.CompuestoEstandar);
+        }
+
+        SeleccionarSiguienteReceta(inicial: true);
     }
 
     private void Update()
@@ -93,7 +136,6 @@ public class OrderManager : MonoBehaviour
         if (pedidoCompletado)
             return;
 
-        // Temporizador de mensajes temporales en pantalla
         if (tiempoVisibleEvento > 0f)
         {
             tiempoVisibleEvento -= Time.deltaTime;
@@ -106,13 +148,12 @@ public class OrderManager : MonoBehaviour
                 }
                 else
                 {
-                    ultimoEvento = "Broker en línea";
+                    ultimoEvento = $"Pedido: {ObtenerNombreCortoReceta(recetaActualPedida)}";
                     tipoUltimoEvento = TipoFeedbackUI.Neutral;
                 }
             }
         }
 
-        // Ciclo automático de Demanda Urgente (x2)
         if (!activarEventosDemanda)
             return;
 
@@ -134,6 +175,59 @@ public class OrderManager : MonoBehaviour
         }
     }
 
+    private void SeleccionarSiguienteReceta(bool inicial = false)
+    {
+        if (recetasDisponibles == null || recetasDisponibles.Count == 0)
+        {
+            recetaActualPedida = TipoReceta.CompuestoEstandar;
+            return;
+        }
+
+        if (ordenAleatorio && recetasDisponibles.Count > 1)
+        {
+            int nuevoIndice = Random.Range(0, recetasDisponibles.Count);
+            if (!inicial && nuevoIndice == indiceRecetaActual)
+            {
+                nuevoIndice = (nuevoIndice + 1) % recetasDisponibles.Count;
+            }
+            indiceRecetaActual = nuevoIndice;
+        }
+        else
+        {
+            indiceRecetaActual = inicial ? 0 : (indiceRecetaActual + 1) % recetasDisponibles.Count;
+        }
+
+        recetaActualPedida = recetasDisponibles[indiceRecetaActual];
+    }
+
+    private bool CoincideConRecetaPedida(MatrazQuimico.EstadoMatraz estadoMatraz)
+    {
+        switch (recetaActualPedida)
+        {
+            case TipoReceta.CompuestoEstandar:
+                return estadoMatraz == MatrazQuimico.EstadoMatraz.CocinadoEstandar;
+            case TipoReceta.SintesisBinaria:
+                return estadoMatraz == MatrazQuimico.EstadoMatraz.CocinadoBinario;
+            case TipoReceta.SueroCatalizado:
+                return estadoMatraz == MatrazQuimico.EstadoMatraz.CocinadoCatalizado;
+            default:
+                return false;
+        }
+    }
+
+    public static string ObtenerNombreCortoReceta(TipoReceta receta)
+    {
+        switch (receta)
+        {
+            case TipoReceta.SintesisBinaria:
+                return "Síntesis Binaria";
+            case TipoReceta.SueroCatalizado:
+                return "Suero Catalizado";
+            default:
+                return "Compuesto Estándar";
+        }
+    }
+
     private void ActivarDemandaUrgente()
     {
         multiplicadorActual = Mathf.Max(2, multiplicadorDemanda);
@@ -141,7 +235,6 @@ public class OrderManager : MonoBehaviour
         temporizadorDemanda = 0f;
 
         RegistrarMensajeUI($"¡DEMANDA DEL BROKER! PUNTOS x{multiplicadorActual}", TipoFeedbackUI.DemandaUrgente, 3.5f);
-        Debug.Log($"[Broker] ¡Demanda urgente activada! Multiplicador x{multiplicadorActual} durante {duracionDemandaUrgente}s.");
     }
 
     private void FinalizarDemandaUrgente()
@@ -160,6 +253,14 @@ public class OrderManager : MonoBehaviour
 
         if (matraz.EstaCocinado)
         {
+            // Penalizar si el compuesto entregado no coincide con la receta pedida actualmente
+            if (!CoincideConRecetaPedida(matraz.EstadoActual))
+            {
+                puntuacionActual += penalizacionRecetaIncorrecta;
+                RomperRacha($"¡FÓRMULA ERRÓNEA! Se pedía {ObtenerNombreCortoReceta(recetaActualPedida)} ({penalizacionRecetaIncorrecta} PTS)");
+                return true;
+            }
+
             int bonoPureza = 0;
             string etiquetaPureza = "ESTÁNDAR";
 
@@ -174,26 +275,32 @@ public class OrderManager : MonoBehaviour
                 etiquetaPureza = "ESTABLE";
             }
 
+            int bonoComplejidad = (recetaActualPedida != TipoReceta.CompuestoEstandar) ? bonoRecetaCompleja : 0;
             int bonoRacha = BonoRachaActual;
-            int puntosGanados = (puntosBaseEntrega + bonoPureza + bonoRacha) * multiplicadorActual;
+            int puntosGanados = (puntosBaseEntrega + bonoComplejidad + bonoPureza + bonoRacha) * multiplicadorActual;
 
             puntuacionActual += puntosGanados;
             rachaLimpia++;
+            pedidoActual++;
 
             string tagMulti = EsDemandaUrgenteActiva ? $" [x{multiplicadorActual}]" : "";
             RegistrarMensajeUI($"+{puntosGanados} PTS ({etiquetaPureza}){tagMulti}", TipoFeedbackUI.Positivo, 3f);
 
-            Debug.Log($"[Entrega] +{puntosGanados} pts (Base {puntosBaseEntrega} + Pureza {bonoPureza} + Racha {bonoRacha} x{multiplicadorActual}) | Racha: {rachaLimpia} | Total: {puntuacionActual}/{puntuacionObjetivo}");
-
             if (puntuacionActual >= puntuacionObjetivo)
+            {
                 FinalizarPedido();
+            }
+            else
+            {
+                SeleccionarSiguienteReceta();
+            }
 
             return true;
         }
 
         // Entregas erróneas (crudo o quemado)
         int penalizacion = matraz.EstaQuemado ? penalizacionQuemado : penalizacionSinCocinar;
-        puntuacionActual = Mathf.Max(0, puntuacionActual + penalizacion);
+        puntuacionActual += penalizacion;
         RomperRacha(matraz.EstaQuemado ? $"¡RESIDUO QUEMADO! {penalizacion} PTS" : $"¡SIN PROCESAR! {penalizacion} PTS");
 
         return true;
@@ -204,7 +311,11 @@ public class OrderManager : MonoBehaviour
         if (pedidoCompletado || estado == MatrazQuimico.EstadoMatraz.Vacio)
             return false;
 
-        if (estado == MatrazQuimico.EstadoMatraz.Cocinado)
+        bool esCocinado = estado == MatrazQuimico.EstadoMatraz.CocinadoEstandar ||
+                          estado == MatrazQuimico.EstadoMatraz.CocinadoBinario ||
+                          estado == MatrazQuimico.EstadoMatraz.CocinadoCatalizado;
+
+        if (esCocinado)
         {
             int puntosGanados = (puntosBaseEntrega + BonoRachaActual) * multiplicadorActual;
             puntuacionActual += puntosGanados;
@@ -218,7 +329,7 @@ public class OrderManager : MonoBehaviour
         }
 
         int penalizacion = (estado == MatrazQuimico.EstadoMatraz.Quemado) ? penalizacionQuemado : penalizacionSinCocinar;
-        puntuacionActual = Mathf.Max(0, puntuacionActual + penalizacion);
+        puntuacionActual += penalizacion;
         RomperRacha($"¡ENTREGA FALLIDA! {penalizacion} PTS");
         return true;
     }
@@ -226,8 +337,7 @@ public class OrderManager : MonoBehaviour
     public void RomperRacha(string motivo)
     {
         rachaLimpia = 0;
-        RegistrarMensajeUI(motivo, TipoFeedbackUI.Negativo, 3f);
-        Debug.LogWarning($"[Racha Rota] {motivo}");
+        RegistrarMensajeUI(motivo, TipoFeedbackUI.Negativo, 4.5f);
     }
 
     public void EstablecerMultiplicador(int nuevoMultiplicador)
@@ -261,6 +371,6 @@ public class OrderManager : MonoBehaviour
 
     public bool CompletarPedido()
     {
-        return RegistrarEntrega(MatrazQuimico.EstadoMatraz.Cocinado);
+        return RegistrarEntrega(MatrazQuimico.EstadoMatraz.CocinadoEstandar);
     }
 }
