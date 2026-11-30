@@ -161,10 +161,12 @@ MonoBehaviour:
   - {fileID: 1286226670}
   - {fileID: 844063103}
   - {fileID: 1681170925}
+  panelCreditos: {fileID: 1775440291}
+  botonAbrirCreditosMando: {fileID: 1135913241}
+  areaVentanaCreditos: {fileID: 0}
   amplitudFlotacionTitulo: 10
   velocidadFlotacionTitulo: 2
   escalaBotonSeleccionado: 1.2
-  panel_creditos: {fileID: 1775440291}
 --- !u!4 &15926144
 Transform:
   m_ObjectHideFlags: 0
@@ -232,8 +234,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 705683d1eabd30d4c86fc812343cb4c5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SplashScreenController
-  duracionFadeIn: 2
-  duracionVisible: 1.6
+  duracionFadeIn: 1
+  duracionVisible: 2
   duracionFadeOut: 1
   soloUnaVezPorSesion: 1
   permitirSaltarConTecla: 1
@@ -263,7 +265,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0, g: 0, b: 0.039215688, a: 1}
+  m_Color: {r: 0.03137255, g: 0.043137256, b: 0.09411766, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -345,7 +347,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 14db320332fbca04dbb5fce68a36f339, type: 3}
+  m_Sprite: {fileID: 21300000, guid: ce3ae7f0c460c704f9d9a2bb48c3fa5c, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1
@@ -1129,7 +1131,7 @@ MonoBehaviour:
       m_Calls:
       - m_Target: {fileID: 15926143}
         m_TargetAssemblyTypeName: MenuController, Assembly-CSharp
-        m_MethodName: creditos
+        m_MethodName: AbrirCreditos
         m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}

@@ -26,11 +26,22 @@ public class RecipeProgressUI : MonoBehaviour
         textoPuntuacion = GetComponent<TMP_Text>();
         if (textoPuntuacion != null)
         {
+            RectTransform rt = textoPuntuacion.rectTransform;
+            rt.anchoredPosition = new Vector2(0f, 36f);
+            rt.sizeDelta = new Vector2(-10f, 70f);
+
+            textoPuntuacion.alignment = TextAlignmentOptions.Center;
             textoPuntuacion.enableAutoSizing = true;
-            textoPuntuacion.fontSizeMin = 11f;
-            textoPuntuacion.fontSizeMax = 19f;
+            textoPuntuacion.fontSizeMin = 13f;
+            textoPuntuacion.fontSizeMax = 22f;
             textoPuntuacion.overflowMode = TextOverflowModes.Truncate;
         }
+
+        if (textoRachaOpcional != null)
+            textoRachaOpcional.alignment = TextAlignmentOptions.Center;
+
+        if (textoEstadoOpcional != null)
+            textoEstadoOpcional.alignment = TextAlignmentOptions.Center;
 
         if (fondoTarjeta == null && transform.parent != null)
         {
@@ -84,8 +95,8 @@ public class RecipeProgressUI : MonoBehaviour
             }
         }
 
-        // Construcción del texto
-        string cabeceraPuntos = $"{puntosActuales} / {orderManager.PuntuacionObjetivo} PTS";
+        // Construcción del texto centrado
+        string cabeceraPuntos = $"<b>{puntosActuales} / {orderManager.PuntuacionObjetivo} PTS</b>";
 
         if (orderManager.EsDemandaUrgenteActiva)
         {
@@ -99,7 +110,7 @@ public class RecipeProgressUI : MonoBehaviour
 
         if (textoRachaOpcional == null && textoEstadoOpcional == null)
         {
-            textoPuntuacion.text = $"{cabeceraPuntos}\n<size=78%>{lineaRacha}\n{lineaEvento}</size>";
+            textoPuntuacion.text = $"{cabeceraPuntos}\n<size=85%>{lineaRacha}\n{lineaEvento}</size>";
         }
         else
         {

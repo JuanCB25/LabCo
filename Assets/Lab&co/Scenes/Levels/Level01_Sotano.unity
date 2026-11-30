@@ -370,8 +370,8 @@ Transform:
   m_GameObject: {fileID: 17888660}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.08, y: 3.3, z: -6.76}
-  m_LocalScale: {x: 20, y: 7, z: 0.5}
+  m_LocalPosition: {x: 0.08, y: 3.3, z: -7.77}
+  m_LocalScale: {x: 20, y: 14.2212, z: 1.6761844}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 58291537}
@@ -914,7 +914,7 @@ MonoBehaviour:
   ordenAleatorio: 0
   pedidoActual: 1
   pedidoCompletado: 0
-  puntuacionObjetivo: 50
+  puntuacionObjetivo: 150
   puntosBaseEntrega: 10
   bonoRecetaCompleja: 5
   bonoPurezaMaxima: 5
@@ -951,6 +951,7 @@ MonoBehaviour:
   gameOverPanel: {fileID: 336919376}
   botonReanudarMando: {fileID: 1878510937}
   botonVolverControlesMando: {fileID: 2054788352}
+  escalaBotonActivo: 1.08
   mainMenuSceneName: mainMenu
 --- !u!1 &117849003
 GameObject:

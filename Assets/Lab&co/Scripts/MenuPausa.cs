@@ -1,6 +1,8 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 public class MenuPausa : MonoBehaviour
 {
@@ -21,11 +23,14 @@ public class MenuPausa : MonoBehaviour
     [Header("Navegación con Mando")]
     [SerializeField] private GameObject botonReanudarMando;
     [SerializeField] private GameObject botonVolverControlesMando;
+    [SerializeField] private float escalaBotonActivo = 1.08f;
 
     [Header("Escenas")]
     [SerializeField] private string mainMenuSceneName = "mainMenu";
 
     private bool estaPausado = false;
+    private float cooldownNavegacion = 0f;
+    private Button[] botonesPausa;
 
     public bool EstaPausado => estaPausado;
 
@@ -34,49 +39,118 @@ public class MenuPausa : MonoBehaviour
         estaPausado = false;
         Time.timeScale = 1f;
 
-        if (pausePanel != null) pausePanel.SetActive(false);
+        if (pausePanel != null)
+        {
+            botonesPausa = pausePanel.GetComponentsInChildren<Button>(true);
+            pausePanel.SetActive(false);
+        }
+
         if (panelControles != null) panelControles.SetActive(false);
     }
 
     private void Update()
     {
-        // No permitir pausar si ya saltó la pantalla de Victoria o Game Over
         if (gameOverPanel != null && gameOverPanel.activeSelf)
             return;
 
-        // Tecla Escape (teclado) o botón Start / Options (mando)
         bool pulsarPausa = Input.GetKeyDown(KeyCode.Escape) ||
-                           Input.GetKeyDown(KeyCode.Joystick1Button7);
+                           Input.GetKeyDown(KeyCode.Joystick1Button7) ||
+                           (Gamepad.current != null && Gamepad.current.startButton.wasPressedThisFrame);
 
         if (pulsarPausa)
         {
             if (estaPausado)
             {
-                // Si está abierta la pantalla de controles, vuelve primero a los botones de pausa
                 if (panelControles != null && panelControles.activeSelf)
-                {
                     CerrarControles();
-                }
                 else
-                {
                     ReanudarPartida();
-                }
             }
             else
             {
                 PausarPartida();
             }
+            return;
         }
+
+        if (!estaPausado) return;
+
         // Botón B / Círculo en mando para retroceder dentro de la pausa
-        else if (estaPausado && Input.GetKeyDown(KeyCode.Joystick1Button1))
+        bool pulsarAtras = Input.GetKeyDown(KeyCode.Joystick1Button1) ||
+                           (Gamepad.current != null && Gamepad.current.buttonEast.wasPressedThisFrame);
+
+        if (pulsarAtras)
         {
             if (panelControles != null && panelControles.activeSelf)
-            {
                 CerrarControles();
+            else
+                ReanudarPartida();
+            return;
+        }
+
+        GestionarNavegacionPausa();
+    }
+
+    private void GestionarNavegacionPausa()
+    {
+        if (EventSystem.current == null) return;
+
+        GameObject seleccionado = EventSystem.current.currentSelectedGameObject;
+        if (seleccionado == null || !seleccionado.activeInHierarchy)
+        {
+            if (panelControles != null && panelControles.activeSelf)
+                SeleccionarBotonMando(botonVolverControlesMando);
+            else
+                SeleccionarBotonMando(botonReanudarMando);
+
+            seleccionado = EventSystem.current.currentSelectedGameObject;
+        }
+
+        // Respaldo para mandos genéricos si el New Input System no los mapea como Gamepad
+        if (Gamepad.current == null && seleccionado != null)
+        {
+            if (cooldownNavegacion > 0f)
+            {
+                cooldownNavegacion -= Time.unscaledDeltaTime;
             }
             else
             {
-                ReanudarPartida();
+                float v = Input.GetAxisRaw("Mando_Vertical");
+                Selectable actual = seleccionado.GetComponent<Selectable>();
+                if (actual != null)
+                {
+                    Selectable siguiente = null;
+                    if (v > 0.5f) siguiente = actual.FindSelectableOnUp();
+                    else if (v < -0.5f) siguiente = actual.FindSelectableOnDown();
+
+                    if (siguiente != null && siguiente.gameObject.activeInHierarchy)
+                    {
+                        SeleccionarBotonMando(siguiente.gameObject);
+                        cooldownNavegacion = 0.22f;
+                    }
+                }
+            }
+
+            if (Input.GetKeyDown(KeyCode.Joystick1Button0))
+            {
+                Button btn = seleccionado.GetComponent<Button>();
+                if (btn != null && btn.interactable)
+                {
+                    btn.onClick.Invoke();
+                    return;
+                }
+            }
+        }
+
+        // Resaltar visualmente el botón seleccionado en pausa
+        if (botonesPausa != null)
+        {
+            foreach (Button btn in botonesPausa)
+            {
+                if (btn == null || !btn.gameObject.activeInHierarchy) continue;
+                bool activo = (seleccionado == btn.gameObject);
+                Vector3 objetivo = activo ? Vector3.one * escalaBotonActivo : Vector3.one;
+                btn.transform.localScale = Vector3.Lerp(btn.transform.localScale, objetivo, Time.unscaledDeltaTime * 14f);
             }
         }
     }
@@ -90,6 +164,12 @@ public class MenuPausa : MonoBehaviour
         if (panelBotonesPrincipales != null) panelBotonesPrincipales.SetActive(true);
         if (panelControles != null) panelControles.SetActive(false);
         if (panelRecetasHUD != null) panelRecetasHUD.SetActive(false);
+
+        if (botonReanudarMando == null && panelBotonesPrincipales != null)
+        {
+            Button primerBoton = panelBotonesPrincipales.GetComponentInChildren<Button>(false);
+            if (primerBoton != null) botonReanudarMando = primerBoton.gameObject;
+        }
 
         SeleccionarBotonMando(botonReanudarMando);
     }
@@ -113,6 +193,12 @@ public class MenuPausa : MonoBehaviour
     {
         if (panelBotonesPrincipales != null) panelBotonesPrincipales.SetActive(false);
         if (panelControles != null) panelControles.SetActive(true);
+
+        if (botonVolverControlesMando == null && panelControles != null)
+        {
+            Button btnVolver = panelControles.GetComponentInChildren<Button>(false);
+            if (btnVolver != null) botonVolverControlesMando = btnVolver.gameObject;
+        }
 
         SeleccionarBotonMando(botonVolverControlesMando);
     }
@@ -139,7 +225,7 @@ public class MenuPausa : MonoBehaviour
 
     private void SeleccionarBotonMando(GameObject objetivo)
     {
-        if (objetivo != null && EventSystem.current != null)
+        if (objetivo != null && objetivo.activeInHierarchy && EventSystem.current != null)
         {
             EventSystem.current.SetSelectedGameObject(null);
             EventSystem.current.SetSelectedGameObject(objetivo);
