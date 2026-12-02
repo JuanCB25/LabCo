@@ -23,26 +23,6 @@ public class RecipeProgressUI : MonoBehaviour
 
     private void Awake()
     {
-        textoPuntuacion = GetComponent<TMP_Text>();
-        if (textoPuntuacion != null)
-        {
-            RectTransform rt = textoPuntuacion.rectTransform;
-            rt.anchoredPosition = new Vector2(0f, 36f);
-            rt.sizeDelta = new Vector2(-10f, 70f);
-
-            textoPuntuacion.alignment = TextAlignmentOptions.Center;
-            textoPuntuacion.enableAutoSizing = true;
-            textoPuntuacion.fontSizeMin = 13f;
-            textoPuntuacion.fontSizeMax = 22f;
-            textoPuntuacion.overflowMode = TextOverflowModes.Truncate;
-        }
-
-        if (textoRachaOpcional != null)
-            textoRachaOpcional.alignment = TextAlignmentOptions.Center;
-
-        if (textoEstadoOpcional != null)
-            textoEstadoOpcional.alignment = TextAlignmentOptions.Center;
-
         if (fondoTarjeta == null && transform.parent != null)
         {
             fondoTarjeta = transform.parent.GetComponent<Image>();
@@ -53,6 +33,93 @@ public class RecipeProgressUI : MonoBehaviour
             colorBaseTarjeta = fondoTarjeta.color;
             tieneColorBase = true;
         }
+
+        textoPuntuacion = GetComponent<TMP_Text>();
+        if (textoPuntuacion != null)
+        {
+            RectTransform rt = textoPuntuacion.rectTransform;
+            rt.anchorMin = new Vector2(0f, 0f);
+            rt.anchorMax = new Vector2(1f, 0f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = new Vector2(0f, 33f);
+            rt.sizeDelta = new Vector2(-10f, 56f);
+
+            textoPuntuacion.margin = Vector4.zero;
+            textoPuntuacion.alignment = TextAlignmentOptions.Center;
+            textoPuntuacion.enableAutoSizing = true;
+            textoPuntuacion.fontSizeMin = 12f;
+            textoPuntuacion.fontSizeMax = 19f;
+            textoPuntuacion.lineSpacing = -4f;
+            textoPuntuacion.overflowMode = TextOverflowModes.Truncate;
+        }
+
+        if (textoRachaOpcional != null)
+            textoRachaOpcional.alignment = TextAlignmentOptions.Center;
+
+        if (textoEstadoOpcional != null)
+            textoEstadoOpcional.alignment = TextAlignmentOptions.Center;
+
+        AjustarLineaSeparadora();
+    }
+
+    private void AjustarLineaSeparadora()
+    {
+        Transform panel = transform.parent;
+        if (panel == null) return;
+
+        // Buscar la línea horizontal separadora dentro de IngredientsPanel o RecipeHUD
+        Image linea = BuscarLineaEnContenedor(panel);
+        if (linea == null && panel.parent != null)
+        {
+            linea = BuscarLineaEnContenedor(panel.parent);
+        }
+
+        if (linea == null) return;
+
+        RectTransform rtLinea = linea.rectTransform;
+        RectTransform rtPanel = panel as RectTransform;
+
+        if (rtLinea.parent == panel)
+        {
+            rtLinea.anchorMin = new Vector2(0f, 0f);
+            rtLinea.anchorMax = new Vector2(1f, 0f);
+            rtLinea.pivot = new Vector2(0.5f, 0.5f);
+            rtLinea.anchoredPosition = new Vector2(0f, 66f);
+            rtLinea.sizeDelta = new Vector2(-12f, 2.5f);
+        }
+        else if (rtPanel != null)
+        {
+            // Si la línea cuelga directamente de RecipeHUD, alinearla a y=66 desde el borde inferior de IngredientsPanel
+            float bordeInferiorPanel = rtPanel.anchoredPosition.y - (rtPanel.rect.height * rtPanel.pivot.y);
+            rtLinea.anchorMin = new Vector2(0.5f, 0.5f);
+            rtLinea.anchorMax = new Vector2(0.5f, 0.5f);
+            rtLinea.pivot = new Vector2(0.5f, 0.5f);
+            rtLinea.anchoredPosition = new Vector2(rtPanel.anchoredPosition.x, bordeInferiorPanel + 66f);
+            rtLinea.sizeDelta = new Vector2(rtPanel.rect.width - 12f, 2.5f);
+        }
+    }
+
+    private Image BuscarLineaEnContenedor(Transform contenedor)
+    {
+        for (int i = 0; i < contenedor.childCount; i++)
+        {
+            Transform hijo = contenedor.GetChild(i);
+            if (hijo == transform) continue;
+            if (hijo.name.StartsWith("IngredientRow")) continue;
+
+            Image img = hijo.GetComponent<Image>();
+            if (img == null || img == fondoTarjeta) continue;
+
+            RectTransform rt = img.rectTransform;
+            float alto = rt.rect.height > 0f ? rt.rect.height : rt.sizeDelta.y;
+            float ancho = rt.rect.width > 0f ? rt.rect.width : rt.sizeDelta.x;
+
+            if (alto > 0f && alto <= 10f && (ancho >= 80f || rt.anchorMin.x != rt.anchorMax.x))
+            {
+                return img;
+            }
+        }
+        return null;
     }
 
     private void Start()
@@ -74,7 +141,7 @@ public class RecipeProgressUI : MonoBehaviour
         int puntosActuales = orderManager.PuntuacionVisible;
         if (ultimaPuntuacionMostrada != -1 && puntosActuales > ultimaPuntuacionMostrada)
         {
-            escalaAnimacion = 1.2f;
+            escalaAnimacion = 1.18f;
         }
         ultimaPuntuacionMostrada = puntosActuales;
 
@@ -110,7 +177,7 @@ public class RecipeProgressUI : MonoBehaviour
 
         if (textoRachaOpcional == null && textoEstadoOpcional == null)
         {
-            textoPuntuacion.text = $"{cabeceraPuntos}\n<size=85%>{lineaRacha}\n{lineaEvento}</size>";
+            textoPuntuacion.text = $"{cabeceraPuntos}\n<size=84%>{lineaRacha}\n{lineaEvento}</size>";
         }
         else
         {
