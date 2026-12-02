@@ -241,6 +241,7 @@ public class GameOverManager : MonoBehaviour
 
         if (tituloPanel != null)
             tituloPanel.text = "GAME OVER";
+            tituloPanel.color = new Color(0.97f, 0.44f, 0.44f, 1f); // Rojo cora
 
         if (gameOverMessage != null)
             gameOverMessage.SetActive(true);
@@ -269,6 +270,7 @@ public class GameOverManager : MonoBehaviour
 
         if (tituloPanel != null)
             tituloPanel.text = "¡NIVEL SUPERADO!";
+            tituloPanel.color = new Color(0.29f, 0.87f, 0.50f, 1f); // Verde esmeralda
 
         if (gameOverMessage != null)
             gameOverMessage.SetActive(false);

@@ -39,7 +39,6 @@ public static class PrepararSpriteBoton
         int h = origen.height;
         Color[] pixeles = origen.GetPixels();
 
-        // Color exterior tomado de la esquina superior izquierda
         Color fondo = pixeles[2 * w + 2];
         bool[] visitado = new bool[w * h];
         Queue<Vector2Int> cola = new Queue<Vector2Int>();
@@ -86,7 +85,6 @@ public static class PrepararSpriteBoton
             }
         }
 
-        // Recortar al contorno exacto del gráfico
         int minX = w, minY = h, maxX = 0, maxY = 0;
         for (int y = 0; y < h; y++)
         {
@@ -122,7 +120,8 @@ public static class PrepararSpriteBoton
         salida.Apply();
 
         string dir = Path.GetDirectoryName(ruta);
-        string nombre = Path.GetFileNameWithoutExtension(ruta) + "_Clean.png";
+        string baseName = Path.GetFileNameWithoutExtension(ruta);
+        string nombre = baseName + "_Clean.png";
         string rutaSalida = Path.Combine(dir, nombre).Replace("\\", "/");
         File.WriteAllBytes(rutaSalida, salida.EncodeToPNG());
 
@@ -132,18 +131,16 @@ public static class PrepararSpriteBoton
 
         AssetDatabase.Refresh();
 
+        bool esBoton = baseName.ToLower().Contains("boton") || baseName.ToLower().Contains("button");
         TextureImporter impSalida = AssetImporter.GetAtPath(rutaSalida) as TextureImporter;
         if (impSalida != null)
         {
             impSalida.textureType = TextureImporterType.Sprite;
             impSalida.spriteImportMode = SpriteImportMode.Single;
             impSalida.alphaIsTransparency = true;
-            impSalida.spriteBorder = new Vector4(
-                Mathf.Round(cropW * 0.16f),
-                Mathf.Round(cropH * 0.25f),
-                Mathf.Round(cropW * 0.16f),
-                Mathf.Round(cropH * 0.20f)
-            );
+            impSalida.spriteBorder = esBoton
+                ? new Vector4(Mathf.Round(cropW * 0.14f), Mathf.Round(cropH * 0.25f), Mathf.Round(cropW * 0.14f), Mathf.Round(cropH * 0.13f))
+                : Vector4.zero;
             impSalida.SaveAndReimport();
         }
 
@@ -163,16 +160,22 @@ public static class PrepararSpriteBoton
 
         Undo.RegisterFullObjectHierarchyUndo(canvas.gameObject, "Arreglar Estilo Menu Principal");
 
-        // Buscar sprites limpios en el proyecto
-        Sprite spriteBoton = BuscarSpritePorNombre("boton", "_Clean");
-        if (spriteBoton == null) spriteBoton = BuscarSpritePorNombre("button", "_Clean");
-        if (spriteBoton == null) spriteBoton = BuscarSpritePorNombre("watermarked_img_1610", "_Clean");
+        Sprite spriteLogo = BuscarSpritePorNombre("logo", "_clean");
+        if (spriteLogo != null)
+        {
+            string rutaLogo = AssetDatabase.GetAssetPath(spriteLogo);
+            TextureImporter impLogo = AssetImporter.GetAtPath(rutaLogo) as TextureImporter;
+            if (impLogo != null && impLogo.spriteBorder != Vector4.zero)
+            {
+                impLogo.spriteBorder = Vector4.zero;
+                impLogo.SaveAndReimport();
+                spriteLogo = AssetDatabase.LoadAssetAtPath<Sprite>(rutaLogo);
+            }
+        }
 
-        Sprite spriteLogo = BuscarSpritePorNombre("logo", "_Clean");
-        if (spriteLogo == null) spriteLogo = BuscarSpritePorNombre("watermarked_img_1263", "_Clean");
-        if (spriteLogo == null) spriteLogo = BuscarSpritePorNombre("watermarked_img_9763", "_Clean");
+        Sprite spriteBoton = ObtenerSpriteBotonCalibrado();
+        TMP_FontAsset fuenteLabCo = BuscarFuenteLabCo();
 
-        // 1. Arreglar Fondo (que ocupe el 100% sin recortar la izquierda)
         Transform tFondo = canvas.transform.Find("fondo");
         if (tFondo != null)
         {
@@ -192,7 +195,12 @@ public static class PrepararSpriteBoton
             }
         }
 
-        // 2. Arreglar Título / Logo superior
+        Transform tDuplicado = canvas.transform.Find("ImagenLogo");
+        if (tDuplicado != null)
+        {
+            Undo.DestroyObjectImmediate(tDuplicado.gameObject);
+        }
+
         Transform tTitulo = canvas.transform.Find("textoTItulo");
         if (tTitulo != null)
         {
@@ -200,7 +208,8 @@ public static class PrepararSpriteBoton
             rtTitulo.anchorMin = new Vector2(0.5f, 0.5f);
             rtTitulo.anchorMax = new Vector2(0.5f, 0.5f);
             rtTitulo.pivot = new Vector2(0.5f, 0.5f);
-            rtTitulo.anchoredPosition = new Vector2(0f, 195f);
+            rtTitulo.anchoredPosition = new Vector2(0f, 235f);
+            rtTitulo.localScale = Vector3.one;
 
             if (spriteLogo != null)
             {
@@ -211,124 +220,470 @@ public static class PrepararSpriteBoton
                 if (imgLogo == null) imgLogo = Undo.AddComponent<Image>(tTitulo.gameObject);
 
                 imgLogo.sprite = spriteLogo;
+                imgLogo.type = Image.Type.Simple;
                 imgLogo.color = Color.white;
                 imgLogo.preserveAspect = true;
                 imgLogo.raycastTarget = false;
-                rtTitulo.sizeDelta = new Vector2(560f, 290f);
-            }
-            else
-            {
-                rtTitulo.sizeDelta = new Vector2(720f, 130f);
-                TMP_Text tmp = tTitulo.GetComponent<TMP_Text>();
-                if (tmp != null)
-                {
-                    tmp.text = "LAB & CO.";
-                    tmp.color = new Color(0.30f, 0.95f, 0.35f, 1f);
-                    tmp.alignment = TextAlignmentOptions.Center;
-                    tmp.enableAutoSizing = true;
-                    tmp.fontSizeMin = 48f;
-                    tmp.fontSizeMax = 96f;
-                    tmp.fontStyle = FontStyles.Bold;
-                    AplicarContornoUI(tTitulo.gameObject, 4f);
-                }
+                rtTitulo.sizeDelta = new Vector2(680f, 320f);
             }
         }
 
-        // 3. Arreglar cada botón (proporción 9-Slice, color y texto blanco con contorno)
         foreach (Button btn in canvas.GetComponentsInChildren<Button>(true))
         {
             string nombre = btn.name.ToLower();
             RectTransform rt = btn.GetComponent<RectTransform>();
-            Image img = btn.GetComponent<Image>();
-
-            if (img != null && spriteBoton != null)
-            {
-                img.sprite = spriteBoton;
-                img.type = Image.Type.Sliced;
-                img.fillCenter = true;
-                img.pixelsPerUnitMultiplier = 3.2f;
-            }
-
-            ColorBlock cb = btn.colors;
-            cb.normalColor = Color.white;
-            cb.highlightedColor = new Color(1f, 0.96f, 0.78f, 1f);
-            cb.selectedColor = new Color(1f, 0.96f, 0.78f, 1f);
-            cb.pressedColor = new Color(0.80f, 0.80f, 0.80f, 1f);
-            btn.colors = cb;
-
-            float maxFont = 28f;
 
             if (nombre.Contains("play"))
             {
-                ConfigurarRectCentro(rt, new Vector2(0f, -20f), new Vector2(360f, 76f));
-                if (img != null) img.color = new Color(0.13f, 0.77f, 0.37f, 1f); // Verde vivo
-                maxFont = 34f;
+                ConfigurarRectCentro(rt, new Vector2(0f, -35f), new Vector2(380f, 84f));
+                EstilizarBotonLabCo(btn, spriteBoton, fuenteLabCo, new Color(0.13f, 0.77f, 0.37f, 1f), 34f);
             }
             else if (nombre.Contains("level") || nombre.Contains("nivel"))
             {
-                ConfigurarRectCentro(rt, new Vector2(0f, -106f), new Vector2(330f, 64f));
-                if (img != null) img.color = new Color(0.17f, 0.77f, 0.66f, 1f); // Turquesa mesa
-                maxFont = 25f;
+                ConfigurarRectCentro(rt, new Vector2(0f, -126f), new Vector2(360f, 72f));
+                EstilizarBotonLabCo(btn, spriteBoton, fuenteLabCo, new Color(0.17f, 0.77f, 0.66f, 1f), 23f);
             }
             else if (nombre.Contains("credit"))
             {
-                ConfigurarRectCentro(rt, new Vector2(0f, -184f), new Vector2(330f, 64f));
-                if (img != null) img.color = new Color(0.23f, 0.51f, 0.96f, 1f); // Azul reactivo
-                maxFont = 26f;
+                ConfigurarRectCentro(rt, new Vector2(0f, -208f), new Vector2(360f, 72f));
+                EstilizarBotonLabCo(btn, spriteBoton, fuenteLabCo, new Color(0.23f, 0.51f, 0.96f, 1f), 24f);
             }
             else if (nombre.Contains("exit") || nombre.Contains("salir"))
             {
                 rt.anchorMin = new Vector2(1f, 1f);
                 rt.anchorMax = new Vector2(1f, 1f);
                 rt.pivot = new Vector2(0.5f, 0.5f);
-                rt.anchoredPosition = new Vector2(-102f, -46f);
-                rt.sizeDelta = new Vector2(155f, 54f);
-                if (img != null) img.color = new Color(0.86f, 0.15f, 0.15f, 1f); // Rojo alarma
-                maxFont = 24f;
-            }
-
-            TMP_Text txt = btn.GetComponentInChildren<TMP_Text>(true);
-            if (txt != null)
-            {
-                RectTransform rtTxt = txt.rectTransform;
-                rtTxt.anchorMin = Vector2.zero;
-                rtTxt.anchorMax = Vector2.one;
-                rtTxt.offsetMin = new Vector2(22f, 14f);
-                rtTxt.offsetMax = new Vector2(-22f, -10f);
-
-                txt.margin = Vector4.zero;
-                txt.color = Color.white;
-                txt.alignment = TextAlignmentOptions.Center;
-                txt.enableAutoSizing = true;
-                txt.fontSizeMin = 15f;
-                txt.fontSizeMax = maxFont;
-                txt.fontStyle = FontStyles.Bold;
-                txt.textWrappingMode = TextWrappingModes.NoWrap;
-                AplicarContornoUI(txt.gameObject, 2.2f);
+                rt.anchoredPosition = new Vector2(-106f, -48f);
+                rt.sizeDelta = new Vector2(170f, 60f);
+                EstilizarBotonLabCo(btn, spriteBoton, fuenteLabCo, new Color(0.86f, 0.15f, 0.15f, 1f), 22f);
             }
         }
 
-        // 4. Ocultar el rectángulo gris vacío que quedaba debajo de CREDITS
-        for (int i = 0; i < canvas.transform.childCount; i++)
+        Transform tCredenciales = canvas.transform.Find("Panel_credenciales");
+        if (tCredenciales != null)
         {
-            Transform hijo = canvas.transform.GetChild(i);
-            if (hijo.GetComponent<Button>() != null) continue;
-            if (hijo.GetComponentInChildren<TMP_Text>(true) != null) continue;
-            if (hijo.GetComponentInChildren<Button>(true) != null) continue;
+            RectTransform rtCred = tCredenciales.GetComponent<RectTransform>();
+            rtCred.localScale = Vector3.one;
+            ConfigurarRectCentro(rtCred, new Vector2(0f, -320f), new Vector2(640f, 64f));
 
-            Image imgVacia = hijo.GetComponent<Image>();
-            RectTransform rtVacia = hijo.GetComponent<RectTransform>();
-            if (imgVacia != null && rtVacia != null && hijo.name.ToLower() != "fondo")
+            Image imgCred = tCredenciales.GetComponent<Image>();
+            if (imgCred != null)
             {
-                if (rtVacia.anchoredPosition.y < -180f && rtVacia.sizeDelta.y < 140f)
-                {
-                    hijo.gameObject.SetActive(false);
-                }
+                imgCred.sprite = null;
+                imgCred.color = new Color(0.07f, 0.09f, 0.14f, 0.92f);
+            }
+
+            TMP_Text txtNombres = tCredenciales.GetComponentInChildren<TMP_Text>(true);
+            if (txtNombres != null)
+            {
+                if (fuenteLabCo != null) txtNombres.font = fuenteLabCo;
+                RectTransform rtNom = txtNombres.rectTransform;
+                rtNom.localScale = Vector3.one;
+                rtNom.anchorMin = Vector2.zero;
+                rtNom.anchorMax = Vector2.one;
+                rtNom.offsetMin = new Vector2(20f, 8f);
+                rtNom.offsetMax = new Vector2(-20f, -8f);
+
+                txtNombres.color = Color.white;
+                txtNombres.alignment = TextAlignmentOptions.Center;
+                txtNombres.enableAutoSizing = true;
+                txtNombres.fontSizeMin = 16f;
+                txtNombres.fontSizeMax = 26f;
+            }
+        }
+
+        Transform tSplash = canvas.transform.Find("SplashPanel");
+        if (tSplash != null)
+        {
+            RectTransform rtSplash = tSplash.GetComponent<RectTransform>();
+            rtSplash.anchorMin = Vector2.zero;
+            rtSplash.anchorMax = Vector2.one;
+            rtSplash.pivot = new Vector2(0.5f, 0.5f);
+            rtSplash.offsetMin = new Vector2(-20f, -20f);
+            rtSplash.offsetMax = new Vector2(20f, 20f);
+
+            Image imgSplash = tSplash.GetComponent<Image>();
+            if (imgSplash != null)
+            {
+                imgSplash.sprite = null;
+                imgSplash.color = new Color(0.035f, 0.043f, 0.102f, 1f);
+            }
+
+            Transform tSplashLogo = tSplash.Find("Logo");
+            if (tSplashLogo != null)
+            {
+                RectTransform rtSplashLogo = tSplashLogo.GetComponent<RectTransform>();
+                rtSplashLogo.anchorMin = new Vector2(0.5f, 0.5f);
+                rtSplashLogo.anchorMax = new Vector2(0.5f, 0.5f);
+                rtSplashLogo.anchoredPosition = Vector2.zero;
+                rtSplashLogo.sizeDelta = new Vector2(1150f, 640f);
             }
         }
 
         EditorSceneManager.MarkSceneDirty(canvas.gameObject.scene);
-        Debug.Log("[Lab & Co] ¡Menú principal arreglado! Guarda la escena con Ctrl + S.");
+        AssetDatabase.SaveAssets();
+        Debug.Log("[Lab & Co] ¡Menú principal actualizado!");
+    }
+
+    [MenuItem("Lab & Co/3. Arreglar Estilo Pausa y Game Over (Nivel Actual)", false, 12)]
+    public static void ArreglarPausaYGameOver()
+    {
+        MenuPausa menuPausa = Object.FindFirstObjectByType<MenuPausa>();
+        GameOverManager gameOver = Object.FindFirstObjectByType<GameOverManager>();
+
+        if (menuPausa == null && gameOver == null)
+        {
+            EditorUtility.DisplayDialog("Lab & Co", "Abre primero una escena de nivel (Level01_Sotano o Level02_Sotano).", "Vale");
+            return;
+        }
+
+        Sprite spriteBoton = ObtenerSpriteBotonCalibrado();
+        TMP_FontAsset fuenteLabCo = BuscarFuenteLabCo();
+
+        // --- 1. ESTILIZAR MENÚ DE PAUSA Y CONTROLES ---
+        Transform tPausePanel = menuPausa != null
+            ? EncontrarTransformEnCanvas("PausePanel")
+            : null;
+
+        if (tPausePanel != null)
+        {
+            Undo.RegisterFullObjectHierarchyUndo(tPausePanel.gameObject, "Estilizar PausePanel");
+
+            // Fondo general oscuro sin borde transparente
+            RectTransform rtPause = tPausePanel.GetComponent<RectTransform>();
+            rtPause.anchorMin = Vector2.zero;
+            rtPause.anchorMax = Vector2.one;
+            rtPause.offsetMin = new Vector2(-12f, -12f);
+            rtPause.offsetMax = new Vector2(12f, 12f);
+
+            Image imgPause = tPausePanel.GetComponent<Image>();
+            if (imgPause != null)
+            {
+                imgPause.sprite = null;
+                imgPause.color = new Color(0.04f, 0.055f, 0.09f, 0.90f);
+            }
+
+            // Tarjeta central de BotonesPausa
+            Transform tBotonesPausa = tPausePanel.Find("BotonesPausa");
+            if (tBotonesPausa != null)
+            {
+                RectTransform rtBox = tBotonesPausa.GetComponent<RectTransform>();
+                ConfigurarRectCentro(rtBox, Vector2.zero, new Vector2(520f, 520f));
+
+                Image imgCard = tBotonesPausa.GetComponent<Image>();
+                if (imgCard == null) imgCard = Undo.AddComponent<Image>(tBotonesPausa.gameObject);
+                imgCard.sprite = null;
+                imgCard.color = new Color(0.08f, 0.11f, 0.17f, 0.96f);
+
+                // Título PAUSA
+                for (int i = 0; i < tBotonesPausa.childCount; i++)
+                {
+                    Transform hijo = tBotonesPausa.GetChild(i);
+                    if (hijo.GetComponent<Button>() != null) continue;
+
+                    TMP_Text txtTitulo = hijo.GetComponent<TMP_Text>();
+                    if (txtTitulo != null)
+                    {
+                        if (fuenteLabCo != null) txtTitulo.font = fuenteLabCo;
+                        ConfigurarRectCentro(txtTitulo.rectTransform, new Vector2(0f, 190f), new Vector2(440f, 70f));
+                        txtTitulo.text = "PAUSA";
+                        txtTitulo.color = new Color(0.98f, 0.80f, 0.08f, 1f); // Amarillo precaución
+                        txtTitulo.alignment = TextAlignmentOptions.Center;
+                        txtTitulo.enableAutoSizing = true;
+                        txtTitulo.fontSizeMin = 32f;
+                        txtTitulo.fontSizeMax = 56f;
+                        txtTitulo.fontStyle = FontStyles.Bold;
+                        AsegurarSombraTexto(txtTitulo.gameObject);
+                    }
+                }
+
+                // Botones de Pausa
+                foreach (Button btn in tBotonesPausa.GetComponentsInChildren<Button>(true))
+                {
+                    string n = btn.name.ToLower();
+                    RectTransform rtBtn = btn.GetComponent<RectTransform>();
+
+                    if (n.Contains("reanudar"))
+                    {
+                        ConfigurarRectCentro(rtBtn, new Vector2(0f, 85f), new Vector2(340f, 70f));
+                        EstilizarBotonLabCo(btn, spriteBoton, fuenteLabCo, new Color(0.13f, 0.77f, 0.37f, 1f), 26f);
+                    }
+                    else if (n.Contains("control"))
+                    {
+                        ConfigurarRectCentro(rtBtn, new Vector2(0f, 2f), new Vector2(340f, 70f));
+                        EstilizarBotonLabCo(btn, spriteBoton, fuenteLabCo, new Color(0.23f, 0.51f, 0.96f, 1f), 26f);
+                    }
+                    else if (n.Contains("reiniciar"))
+                    {
+                        ConfigurarRectCentro(rtBtn, new Vector2(0f, -81f), new Vector2(340f, 70f));
+                        EstilizarBotonLabCo(btn, spriteBoton, fuenteLabCo, new Color(0.17f, 0.77f, 0.66f, 1f), 26f);
+                    }
+                    else if (n.Contains("menu"))
+                    {
+                        ConfigurarRectCentro(rtBtn, new Vector2(0f, -164f), new Vector2(340f, 70f));
+                        EstilizarBotonLabCo(btn, spriteBoton, fuenteLabCo, new Color(0.86f, 0.15f, 0.15f, 1f), 24f);
+                    }
+                }
+            }
+
+            // Subpanel de Controles
+            Transform tControles = tPausePanel.Find("PanelControles");
+            if (tControles != null)
+            {
+                RectTransform rtCtrl = tControles.GetComponent<RectTransform>();
+                ConfigurarRectCentro(rtCtrl, Vector2.zero, new Vector2(960f, 560f));
+
+                Image imgCtrl = tControles.GetComponent<Image>();
+                if (imgCtrl == null) imgCtrl = Undo.AddComponent<Image>(tControles.gameObject);
+                imgCtrl.sprite = null;
+                imgCtrl.color = new Color(0.08f, 0.11f, 0.17f, 0.97f);
+
+                Transform tResumen = tControles.Find("ResumenControles");
+                if (tResumen != null)
+                {
+                    TMP_Text txtResumen = tResumen.GetComponent<TMP_Text>();
+                    if (txtResumen != null)
+                    {
+                        if (fuenteLabCo != null) txtResumen.font = fuenteLabCo;
+                        ConfigurarRectCentro(txtResumen.rectTransform, new Vector2(0f, 45f), new Vector2(880f, 390f));
+                        txtResumen.margin = Vector4.zero;
+                        txtResumen.alignment = TextAlignmentOptions.Center;
+                        txtResumen.enableAutoSizing = true;
+                        txtResumen.fontSizeMin = 16f;
+                        txtResumen.fontSizeMax = 24f;
+                        AsegurarSombraTexto(txtResumen.gameObject);
+                    }
+                }
+
+                Button btnVolver = tControles.GetComponentInChildren<Button>(true);
+                if (btnVolver != null)
+                {
+                    ConfigurarRectCentro(btnVolver.GetComponent<RectTransform>(), new Vector2(0f, -215f), new Vector2(320f, 68f));
+                    EstilizarBotonLabCo(btnVolver, spriteBoton, fuenteLabCo, new Color(0.17f, 0.77f, 0.66f, 1f), 26f);
+                }
+            }
+        }
+
+        // --- 2. ESTILIZAR PANTALLA DE GAME OVER / NIVEL SUPERADO ---
+        Transform tGameOver = EncontrarTransformEnCanvas("GameOverPanel");
+        if (tGameOver != null)
+        {
+            Undo.RegisterFullObjectHierarchyUndo(tGameOver.gameObject, "Estilizar GameOverPanel");
+
+            RectTransform rtGO = tGameOver.GetComponent<RectTransform>();
+            rtGO.anchorMin = Vector2.zero;
+            rtGO.anchorMax = Vector2.one;
+            rtGO.offsetMin = new Vector2(-12f, -12f);
+            rtGO.offsetMax = new Vector2(12f, 12f);
+
+            Image imgGO = tGameOver.GetComponent<Image>();
+            if (imgGO != null)
+            {
+                imgGO.sprite = null;
+                imgGO.color = new Color(0.04f, 0.055f, 0.09f, 0.90f);
+            }
+
+            // Crear tarjeta contenedor detrás de los elementos si no existe
+            Transform tMarco = tGameOver.Find("MarcoModalFinal");
+            if (tMarco == null)
+            {
+                GameObject goMarco = new GameObject("MarcoModalFinal", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                Undo.RegisterCreatedObjectUndo(goMarco, "Crear MarcoModalFinal");
+                goMarco.transform.SetParent(tGameOver, false);
+                goMarco.transform.SetAsFirstSibling();
+                tMarco = goMarco.transform;
+            }
+
+            ConfigurarRectCentro(tMarco.GetComponent<RectTransform>(), Vector2.zero, new Vector2(820f, 540f));
+            Image imgMarco = tMarco.GetComponent<Image>();
+            imgMarco.sprite = null;
+            imgMarco.color = new Color(0.08f, 0.11f, 0.17f, 0.97f);
+            imgMarco.raycastTarget = false;
+
+            // Título GAME OVER / ¡NIVEL SUPERADO!
+            Transform tTitle = tGameOver.Find("TitleText");
+            if (tTitle != null)
+            {
+                TMP_Text txtTitle = tTitle.GetComponent<TMP_Text>();
+                if (txtTitle != null)
+                {
+                    if (fuenteLabCo != null) txtTitle.font = fuenteLabCo;
+                    ConfigurarRectCentro(txtTitle.rectTransform, new Vector2(0f, 175f), new Vector2(760f, 95f));
+                    txtTitle.margin = Vector4.zero;
+                    txtTitle.alignment = TextAlignmentOptions.Center;
+                    txtTitle.enableAutoSizing = true;
+                    txtTitle.fontSizeMin = 36f;
+                    txtTitle.fontSizeMax = 66f;
+                    txtTitle.fontStyle = FontStyles.Bold;
+                    AsegurarSombraTexto(txtTitle.gameObject);
+                }
+            }
+
+            // Mensajes descriptivos
+            string[] nombresMensajes = { "GameOverMessage", "MessageText", "LevelCompleteMessage" };
+            foreach (string nm in nombresMensajes)
+            {
+                Transform tMsg = tGameOver.Find(nm);
+                if (tMsg == null) continue;
+
+                TMP_Text txtMsg = tMsg.GetComponent<TMP_Text>();
+                if (txtMsg != null)
+                {
+                    if (fuenteLabCo != null) txtMsg.font = fuenteLabCo;
+                    ConfigurarRectCentro(txtMsg.rectTransform, new Vector2(0f, 82f), new Vector2(740f, 80f));
+                    txtMsg.margin = Vector4.zero;
+                    txtMsg.color = new Color(0.92f, 0.95f, 1f, 1f);
+                    txtMsg.alignment = TextAlignmentOptions.Center;
+                    txtMsg.enableAutoSizing = true;
+                    txtMsg.fontSizeMin = 18f;
+                    txtMsg.fontSizeMax = 28f;
+                    AsegurarSombraTexto(txtMsg.gameObject);
+                }
+            }
+
+            // Botones finales
+            foreach (Button btn in tGameOver.GetComponentsInChildren<Button>(true))
+            {
+                string n = btn.name.ToLower();
+                RectTransform rtBtn = btn.GetComponent<RectTransform>();
+
+                if (n.Contains("continue") || n.Contains("continuar"))
+                {
+                    ConfigurarRectCentro(rtBtn, new Vector2(0f, -12f), new Vector2(350f, 72f));
+                    EstilizarBotonLabCo(btn, spriteBoton, fuenteLabCo, new Color(0.13f, 0.77f, 0.37f, 1f), 26f);
+                }
+                else if (n.Contains("retry") || n.Contains("reintentar"))
+                {
+                    ConfigurarRectCentro(rtBtn, new Vector2(0f, -94f), new Vector2(350f, 72f));
+                    EstilizarBotonLabCo(btn, spriteBoton, fuenteLabCo, new Color(0.17f, 0.77f, 0.66f, 1f), 26f);
+                }
+                else if (n.Contains("menu"))
+                {
+                    ConfigurarRectCentro(rtBtn, new Vector2(0f, -176f), new Vector2(350f, 72f));
+                    EstilizarBotonLabCo(btn, spriteBoton, fuenteLabCo, new Color(0.86f, 0.15f, 0.15f, 1f), 24f);
+                }
+            }
+        }
+
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        AssetDatabase.SaveAssets();
+        Debug.Log("[Lab & Co] ¡Menú de Pausa y Game Over estilizados con éxito! Guarda la escena con Ctrl + S.");
+    }
+
+    private static void EstilizarBotonLabCo(Button btn, Sprite spriteBoton, TMP_FontAsset fuente, Color colorInterior, float maxFont)
+    {
+        Image img = btn.GetComponent<Image>();
+        if (img != null && spriteBoton != null)
+        {
+            img.sprite = spriteBoton;
+            img.type = Image.Type.Sliced;
+            img.fillCenter = true;
+            img.pixelsPerUnitMultiplier = 6.5f;
+            img.color = colorInterior;
+        }
+
+        ColorBlock cb = btn.colors;
+        cb.normalColor = Color.white;
+        cb.highlightedColor = new Color(1f, 0.96f, 0.78f, 1f);
+        cb.selectedColor = new Color(1f, 0.96f, 0.78f, 1f);
+        cb.pressedColor = new Color(0.80f, 0.80f, 0.80f, 1f);
+        btn.colors = cb;
+
+        TMP_Text txt = btn.GetComponentInChildren<TMP_Text>(true);
+        if (txt != null)
+        {
+            Outline viejoOutline = txt.GetComponent<Outline>();
+            if (viejoOutline != null) Undo.DestroyObjectImmediate(viejoOutline);
+
+            if (fuente != null) txt.font = fuente;
+
+            if (txt.fontSharedMaterial != null)
+            {
+                Undo.RecordObject(txt.fontSharedMaterial, "Color Blanco Fuente Boton");
+                txt.fontSharedMaterial.SetColor("_FaceColor", Color.white);
+                txt.fontSharedMaterial.SetColor("_OutlineColor", new Color(0.05f, 0.07f, 0.10f, 1f));
+                txt.fontSharedMaterial.SetFloat("_OutlineWidth", 0.20f);
+                EditorUtility.SetDirty(txt.fontSharedMaterial);
+            }
+
+            RectTransform rtTxt = txt.rectTransform;
+            rtTxt.anchorMin = Vector2.zero;
+            rtTxt.anchorMax = Vector2.one;
+            rtTxt.offsetMin = new Vector2(24f, 21f);
+            rtTxt.offsetMax = new Vector2(-24f, -12f);
+
+            txt.margin = Vector4.zero;
+            txt.color = Color.white;
+            txt.alignment = TextAlignmentOptions.Center;
+            txt.verticalAlignment = VerticalAlignmentOptions.Middle;
+            txt.enableAutoSizing = true;
+            txt.fontSizeMin = 12f;
+            txt.fontSizeMax = maxFont;
+            txt.fontStyle = FontStyles.Bold;
+            txt.textWrappingMode = TextWrappingModes.NoWrap;
+
+            AsegurarSombraTexto(txt.gameObject);
+        }
+    }
+
+    private static void AsegurarSombraTexto(GameObject go)
+    {
+        Shadow sombra = go.GetComponent<Shadow>();
+        if (sombra == null) sombra = Undo.AddComponent<Shadow>(go);
+        sombra.effectColor = new Color(0.05f, 0.07f, 0.10f, 0.90f);
+        sombra.effectDistance = new Vector2(1.5f, -1.5f);
+    }
+
+    private static Sprite ObtenerSpriteBotonCalibrado()
+    {
+        Sprite spriteBoton = BuscarSpritePorNombre("boton", "_clean");
+        if (spriteBoton == null) spriteBoton = BuscarSpritePorNombre("button", "_clean");
+
+        if (spriteBoton != null && spriteBoton.texture != null)
+        {
+            string rutaBoton = AssetDatabase.GetAssetPath(spriteBoton);
+            TextureImporter impBoton = AssetImporter.GetAtPath(rutaBoton) as TextureImporter;
+            if (impBoton != null)
+            {
+                float w = spriteBoton.texture.width;
+                float h = spriteBoton.texture.height;
+                Vector4 bordeExacto = new Vector4(
+                    Mathf.Round(w * 0.14f),
+                    Mathf.Round(h * 0.25f),
+                    Mathf.Round(w * 0.14f),
+                    Mathf.Round(h * 0.13f)
+                );
+                if (impBoton.spriteBorder != bordeExacto)
+                {
+                    impBoton.spriteBorder = bordeExacto;
+                    impBoton.SaveAndReimport();
+                    spriteBoton = AssetDatabase.LoadAssetAtPath<Sprite>(rutaBoton);
+                }
+            }
+        }
+        return spriteBoton;
+    }
+
+    private static TMP_FontAsset BuscarFuenteLabCo()
+    {
+        string[] fontGuids = AssetDatabase.FindAssets("Lab_Co t:TMP_FontAsset");
+        foreach (string guid in fontGuids)
+        {
+            string fontPath = AssetDatabase.GUIDToAssetPath(guid);
+            TMP_FontAsset fontAsset = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(fontPath);
+            if (fontAsset != null) return fontAsset;
+        }
+        return null;
+    }
+
+    private static Transform EncontrarTransformEnCanvas(string nombre)
+    {
+        foreach (Canvas c in Object.FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            Transform t = c.transform.Find(nombre);
+            if (t != null) return t;
+        }
+        return null;
     }
 
     private static void ConfigurarRectCentro(RectTransform rt, Vector2 pos, Vector2 size)
@@ -338,19 +693,6 @@ public static class PrepararSpriteBoton
         rt.pivot = new Vector2(0.5f, 0.5f);
         rt.anchoredPosition = pos;
         rt.sizeDelta = size;
-    }
-
-    private static void AplicarContornoUI(GameObject go, float grosor)
-    {
-        Outline outline = go.GetComponent<Outline>();
-        if (outline == null) outline = Undo.AddComponent<Outline>(go);
-        outline.effectColor = new Color(0.06f, 0.08f, 0.11f, 0.95f);
-        outline.effectDistance = new Vector2(grosor, -grosor);
-
-        Shadow shadow = go.GetComponent<Shadow>();
-        if (shadow == null) shadow = Undo.AddComponent<Shadow>(go);
-        shadow.effectColor = new Color(0f, 0f, 0f, 0.75f);
-        shadow.effectDistance = new Vector2(0f, -3f);
     }
 
     private static Sprite BuscarSpritePorNombre(string contiene1, string contiene2)
@@ -366,5 +708,30 @@ public static class PrepararSpriteBoton
             }
         }
         return null;
+    }
+
+    [MenuItem("Lab & Co/4. Asignar Iconos al HUD de Recetas (Nivel Actual)", false, 13)]
+    public static void AsignarIconosHUDRecetas()
+    {
+        RecipeHUDController hud = Object.FindFirstObjectByType<RecipeHUDController>();
+        if (hud == null)
+        {
+            EditorUtility.DisplayDialog("Lab & Co", "No se encontró RecipeHUDController en la escena actual.", "Vale");
+            return;
+        }
+
+        Undo.RecordObject(hud, "Asignar Iconos HUD Recetas");
+        SerializedObject so = new SerializedObject(hud);
+
+        so.FindProperty("spriteMatraz").objectReferenceValue = BuscarSpritePorNombre("icon_matraz", "_clean");
+        so.FindProperty("spriteReactivoVerde").objectReferenceValue = BuscarSpritePorNombre("icon_reactivoverde", "_clean");
+        so.FindProperty("spriteReactivoAzul").objectReferenceValue = BuscarSpritePorNombre("icon_reactivoazul", "_clean");
+        so.FindProperty("spriteReactor").objectReferenceValue = BuscarSpritePorNombre("icon_reactor", "_clean");
+        so.FindProperty("spriteEntrega").objectReferenceValue = BuscarSpritePorNombre("icon_entrega", "_clean");
+
+        so.ApplyModifiedProperties();
+        EditorUtility.SetDirty(hud);
+        EditorSceneManager.MarkSceneDirty(hud.gameObject.scene);
+        Debug.Log("[Lab & Co] ¡Los 5 iconos visuales se han asignado al HUD de Recetas! Guarda con Ctrl + S.");
     }
 }

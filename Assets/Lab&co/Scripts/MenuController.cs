@@ -59,7 +59,7 @@ public class MenuController : MonoBehaviour
             textoBotonNivel.fontSizeMin = 12f;
             textoBotonNivel.fontSizeMax = 26f;
             textoBotonNivel.textWrappingMode = TextWrappingModes.NoWrap;
-            textoBotonNivel.margin = new Vector4(12f, 4f, 12f, 4f);
+            textoBotonNivel.margin = Vector4.zero;
         }
 
         SeleccionarObjetoUI(botonInicialMando);

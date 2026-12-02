@@ -11,7 +11,7 @@ public class RecipeProgressUI : MonoBehaviour
     [Header("Feedback Visual de Tarjeta")]
     [Tooltip("Si se deja vacío, toma automáticamente la imagen de IngredientsPanel")]
     [SerializeField] private Image fondoTarjeta;
-    [SerializeField] private Color colorPulsoDemanda = new Color(1f, 0.82f, 0.35f, 0.92f);
+    [SerializeField] private Color colorPulsoDemanda = new Color(0.85f, 0.55f, 0.08f, 0.95f);
 
     private TMP_Text textoPuntuacion;
     private OrderManager orderManager;
@@ -45,10 +45,11 @@ public class RecipeProgressUI : MonoBehaviour
             rt.sizeDelta = new Vector2(-10f, 56f);
 
             textoPuntuacion.margin = Vector4.zero;
+            textoPuntuacion.color = Color.white;
             textoPuntuacion.alignment = TextAlignmentOptions.Center;
             textoPuntuacion.enableAutoSizing = true;
             textoPuntuacion.fontSizeMin = 12f;
-            textoPuntuacion.fontSizeMax = 19f;
+            textoPuntuacion.fontSizeMax = 18.5f;
             textoPuntuacion.lineSpacing = -4f;
             textoPuntuacion.overflowMode = TextOverflowModes.Truncate;
         }
@@ -67,7 +68,6 @@ public class RecipeProgressUI : MonoBehaviour
         Transform panel = transform.parent;
         if (panel == null) return;
 
-        // Buscar la línea horizontal separadora dentro de IngredientsPanel o RecipeHUD
         Image linea = BuscarLineaEnContenedor(panel);
         if (linea == null && panel.parent != null)
         {
@@ -76,6 +76,7 @@ public class RecipeProgressUI : MonoBehaviour
 
         if (linea == null) return;
 
+        linea.color = new Color(0.28f, 0.36f, 0.50f, 0.9f);
         RectTransform rtLinea = linea.rectTransform;
         RectTransform rtPanel = panel as RectTransform;
 
@@ -85,17 +86,16 @@ public class RecipeProgressUI : MonoBehaviour
             rtLinea.anchorMax = new Vector2(1f, 0f);
             rtLinea.pivot = new Vector2(0.5f, 0.5f);
             rtLinea.anchoredPosition = new Vector2(0f, 66f);
-            rtLinea.sizeDelta = new Vector2(-12f, 2.5f);
+            rtLinea.sizeDelta = new Vector2(-12f, 2f);
         }
         else if (rtPanel != null)
         {
-            // Si la línea cuelga directamente de RecipeHUD, alinearla a y=66 desde el borde inferior de IngredientsPanel
             float bordeInferiorPanel = rtPanel.anchoredPosition.y - (rtPanel.rect.height * rtPanel.pivot.y);
             rtLinea.anchorMin = new Vector2(0.5f, 0.5f);
             rtLinea.anchorMax = new Vector2(0.5f, 0.5f);
             rtLinea.pivot = new Vector2(0.5f, 0.5f);
             rtLinea.anchoredPosition = new Vector2(rtPanel.anchoredPosition.x, bordeInferiorPanel + 66f);
-            rtLinea.sizeDelta = new Vector2(rtPanel.rect.width - 12f, 2.5f);
+            rtLinea.sizeDelta = new Vector2(rtPanel.rect.width - 12f, 2f);
         }
     }
 
@@ -137,7 +137,6 @@ public class RecipeProgressUI : MonoBehaviour
         if (orderManager == null || textoPuntuacion == null)
             return;
 
-        // Efecto "pop" al sumar puntos
         int puntosActuales = orderManager.PuntuacionVisible;
         if (ultimaPuntuacionMostrada != -1 && puntosActuales > ultimaPuntuacionMostrada)
         {
@@ -148,13 +147,12 @@ public class RecipeProgressUI : MonoBehaviour
         escalaAnimacion = Mathf.Lerp(escalaAnimacion, 1f, Time.deltaTime * 10f);
         transform.localScale = Vector3.one * escalaAnimacion;
 
-        // Pulso visual en el fondo de la tarjeta durante Demanda Urgente (x2)
         if (fondoTarjeta != null && tieneColorBase)
         {
             if (orderManager.EsDemandaUrgenteActiva)
             {
                 float pulso = Mathf.PingPong(Time.time * 3f, 1f);
-                fondoTarjeta.color = Color.Lerp(colorBaseTarjeta, colorPulsoDemanda, pulso * 0.65f);
+                fondoTarjeta.color = Color.Lerp(colorBaseTarjeta, colorPulsoDemanda, pulso * 0.55f);
             }
             else
             {
@@ -162,22 +160,21 @@ public class RecipeProgressUI : MonoBehaviour
             }
         }
 
-        // Construcción del texto centrado
-        string cabeceraPuntos = $"<b>{puntosActuales} / {orderManager.PuntuacionObjetivo} PTS</b>";
+        string cabeceraPuntos = $"<color=#38BDF8><b>{puntosActuales} / {orderManager.PuntuacionObjetivo} PTS</b></color>";
 
         if (orderManager.EsDemandaUrgenteActiva)
         {
             int segundosRestantes = Mathf.CeilToInt(orderManager.TiempoRestanteDemanda);
-            cabeceraPuntos += $" <color=#92400E>[x{orderManager.MultiplicadorActual} • {segundosRestantes}s]</color>";
+            cabeceraPuntos += $" <color=#FACC15>[x{orderManager.MultiplicadorActual} • {segundosRestantes}s]</color>";
         }
 
-        string lineaRacha = $"Racha: {orderManager.RachaLimpia} (+{orderManager.BonoRachaActual} pts)";
+        string lineaRacha = $"<color=#CBD5E1>Racha: {orderManager.RachaLimpia} (+{orderManager.BonoRachaActual})</color>";
         string colorHexEvento = ObtenerColorHexEvento(orderManager.TipoUltimoEvento);
         string lineaEvento = $"<color={colorHexEvento}>{orderManager.UltimoEvento}</color>";
 
         if (textoRachaOpcional == null && textoEstadoOpcional == null)
         {
-            textoPuntuacion.text = $"{cabeceraPuntos}\n<size=84%>{lineaRacha}\n{lineaEvento}</size>";
+            textoPuntuacion.text = $"{cabeceraPuntos}\n<size=83%>{lineaRacha}\n{lineaEvento}</size>";
         }
         else
         {
@@ -192,13 +189,13 @@ public class RecipeProgressUI : MonoBehaviour
         switch (tipo)
         {
             case OrderManager.TipoFeedbackUI.Positivo:
-                return "#14532D"; // Verde bosque oscuro
+                return "#4ADE80"; // Verde brillante
             case OrderManager.TipoFeedbackUI.Negativo:
-                return "#991B1B"; // Rojo carmesí oscuro
+                return "#F87171"; // Rojo coral
             case OrderManager.TipoFeedbackUI.DemandaUrgente:
-                return "#92400E"; // Ámbar tostado oscuro
+                return "#FACC15"; // Amarillo alerta
             default:
-                return "#1E293B"; // Gris pizarra oscuro
+                return "#94A3B8"; // Gris azulado claro
         }
     }
 }
