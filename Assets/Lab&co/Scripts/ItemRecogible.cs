@@ -103,12 +103,20 @@ public class ItemRecogible : MonoBehaviour
                 ItemRecogible referenciaPropia = this;
                 if (mesa.IntentarCombinarConItem(ref referenciaPropia))
                 {
+                    AudioManager.Instance?.PlayVerterReactivo();
                     return;
                 }
 
                 if (mesa.PuedeRecibirItem())
                 {
-                    mesa.ColocarItem(this);
+                    bool tieneSonidoPropio = (mesa is DeliveryStation) ||
+                                             (mesa is BasuraLaboratorio) ||
+                                             (mesa is ReactorQuimico);
+
+                    if (mesa.ColocarItem(this) && !tieneSonidoPropio)
+                    {
+                        AudioManager.Instance?.PlaySoltar();
+                    }
                 }
             }
         }

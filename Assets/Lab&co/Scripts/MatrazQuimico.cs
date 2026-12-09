@@ -94,9 +94,9 @@ public class MatrazQuimico : MonoBehaviour
         // Compensar la escala del prefab (ej. 2x) para mantener escala mundial 1:1
         Vector3 escalaPadre = transform.lossyScale;
         go.transform.localScale = new Vector3(
-            escalaPadre.x != 0f ? 1f / escalaPadre.x : 1f,
-            escalaPadre.y != 0f ? 1f / escalaPadre.y : 1f,
-            escalaPadre.z != 0f ? 1f / escalaPadre.z : 1f
+            escalaPadre.x != 0f ? 1.5f / escalaPadre.x : 1.5f,
+            escalaPadre.y != 0f ? 1.5f / escalaPadre.y : 1.5f,
+            escalaPadre.z != 0f ? 1.5f / escalaPadre.z : 1.5f
         );
 
         etiquetaEstado = go.AddComponent<TextMeshPro>();

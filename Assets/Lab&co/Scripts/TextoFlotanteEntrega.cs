@@ -9,7 +9,7 @@ public class TextoFlotanteEntrega : MonoBehaviour
     private float tiempo = 0f;
     private Color colorInicial;
 
-    public static void Crear(Vector3 posicionMundo, string mensaje, Color color, TMP_FontAsset fuente = null, float tamanoFuente = 2.4f)
+    public static void Crear(Vector3 posicionMundo, string mensaje, Color color, TMP_FontAsset fuente = null, float tamanoFuente = 3.2f)
     {
         GameObject go = new GameObject("PopupEntrega3D");
         go.transform.position = posicionMundo;

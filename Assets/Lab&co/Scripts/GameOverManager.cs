@@ -238,7 +238,7 @@ public class GameOverManager : MonoBehaviour
         if (tituloPanel != null)
         {
             tituloPanel.text = "GAME OVER";
-            tituloPanel.color = new Color(0.97f, 0.44f, 0.44f, 1f); // Rojo coral
+            tituloPanel.color = new Color(0.97f, 0.44f, 0.44f, 1f);
         }
 
         if (gameOverMessage != null)
@@ -252,6 +252,9 @@ public class GameOverManager : MonoBehaviour
 
         if (mensajeFinal != null)
             mensajeFinal.text = "Te han pillado en el laboratorio. Se ha terminado el tiempo.";
+
+        AudioManager.Instance?.DetenerBurbujeoReactor();
+        AudioManager.Instance?.PlayGameOver();
 
         Time.timeScale = 0f;
         SeleccionarPrimerBotonActivo();
@@ -269,7 +272,7 @@ public class GameOverManager : MonoBehaviour
         if (tituloPanel != null)
         {
             tituloPanel.text = "¡NIVEL SUPERADO!";
-            tituloPanel.color = new Color(0.29f, 0.87f, 0.50f, 1f); // Verde esmeralda
+            tituloPanel.color = new Color(0.29f, 0.87f, 0.50f, 1f);
         }
 
         if (gameOverMessage != null)
@@ -293,6 +296,8 @@ public class GameOverManager : MonoBehaviour
             PlayerPrefs.Save();
         }
 
+        AudioManager.Instance?.DetenerBurbujeoReactor();
+
         Time.timeScale = 0f;
         SeleccionarPrimerBotonActivo();
     }
@@ -300,6 +305,7 @@ public class GameOverManager : MonoBehaviour
     // REINTENTAR NIVEL
     public void RetryLevel()
     {
+        AudioManager.Instance?.PlayUiClic();
         Time.timeScale = 1f;
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
@@ -307,6 +313,7 @@ public class GameOverManager : MonoBehaviour
     // VOLVER AL MENÚ
     public void GoToMainMenu()
     {
+        AudioManager.Instance?.PlayUiClic();
         Time.timeScale = 1f;
         string escenaDestino = Application.CanStreamedLevelBeLoaded(mainMenuSceneName)
             ? mainMenuSceneName
@@ -317,6 +324,7 @@ public class GameOverManager : MonoBehaviour
     // CONTINUAR AL SIGUIENTE NIVEL
     public void ContinueToNextLevel()
     {
+        AudioManager.Instance?.PlayUiClic();
         Time.timeScale = 1f;
 
         if (string.IsNullOrEmpty(siguienteNivelSceneName))

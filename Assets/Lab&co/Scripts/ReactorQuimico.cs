@@ -9,10 +9,10 @@ public class ReactorQuimico : MesaLaboratorio
     [SerializeField] private float tiempoAntesDeQuemarse = 5f;
 
     [Header("Colores de Estado del Reactor")]
-    [SerializeField] private Color colorProcesando = new Color(1f, 0.65f, 0f, 0.7f);   // Naranja
-    [SerializeField] private Color colorListo = new Color(0.1f, 1f, 0.3f, 0.85f);       // Verde brillante
-    [SerializeField] private Color colorPeligro = new Color(1f, 0.1f, 0.1f, 0.9f);      // Rojo alarma
-    [SerializeField] private Color colorQuemado = new Color(0.25f, 0.05f, 0.05f, 0.9f); // Rojo oscuro
+    [SerializeField] private Color colorProcesando = new Color(1f, 0.65f, 0f, 0.7f);
+    [SerializeField] private Color colorListo = new Color(0.1f, 1f, 0.3f, 0.85f);
+    [SerializeField] private Color colorPeligro = new Color(1f, 0.1f, 0.1f, 0.9f);
+    [SerializeField] private Color colorQuemado = new Color(0.25f, 0.05f, 0.05f, 0.9f);
 
     [Header("UI Progreso Opcional (Canvas World Space)")]
     [SerializeField] private GameObject contenedorBarra;
@@ -71,6 +71,9 @@ public class ReactorQuimico : MesaLaboratorio
                 ActualizarBarraUI(0f, colorListo);
                 PintarIndicador(colorListo);
                 TextoFlotanteEntrega.Crear(posPopup, "¡LISTO!", new Color(0.13f, 0.90f, 0.45f, 1f), fuentePopup, tamanoTextoPopup);
+
+                AudioManager.Instance?.DetenerBurbujeoReactor();
+                AudioManager.Instance?.PlayReactorListo();
             }
         }
         // FASE 2: Cocinado, esperando a que se retire
@@ -94,6 +97,7 @@ public class ReactorQuimico : MesaLaboratorio
                 {
                     avisoPeligroMostrado = true;
                     TextoFlotanteEntrega.Crear(posPopup, "¡SE QUEMA!", new Color(0.96f, 0.25f, 0.25f, 1f), fuentePopup, tamanoTextoPopup);
+                    AudioManager.Instance?.PlayReactorPeligro();
                 }
 
                 bool pulso = Mathf.PingPong(Time.time * 8f, 1f) > 0.5f;
@@ -111,6 +115,9 @@ public class ReactorQuimico : MesaLaboratorio
                 ActualizarBarraUI(1f, colorQuemado);
                 PintarIndicador(colorQuemado);
                 TextoFlotanteEntrega.Crear(posPopup, "¡QUEMADO!", new Color(0.85f, 0.25f, 0.25f, 1f), fuentePopup, tamanoTextoPopup);
+
+                AudioManager.Instance?.DetenerBurbujeoReactor();
+                AudioManager.Instance?.PlayQuemado();
             }
         }
         // FASE 3: Matraz quemado
@@ -146,6 +153,9 @@ public class ReactorQuimico : MesaLaboratorio
             avisoPeligroMostrado = false;
             if (contenedorBarra != null) contenedorBarra.SetActive(true);
             ActualizarIndicador();
+
+            AudioManager.Instance?.PlayReactorInicio();
+            AudioManager.Instance?.IniciarBurbujeoReactor();
             return true;
         }
 
@@ -163,6 +173,8 @@ public class ReactorQuimico : MesaLaboratorio
         temporizador = 0f;
         avisoPeligroMostrado = false;
         if (contenedorBarra != null) contenedorBarra.SetActive(false);
+
+        AudioManager.Instance?.DetenerBurbujeoReactor();
         return base.RetirarItem();
     }
 

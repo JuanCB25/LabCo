@@ -5,8 +5,9 @@ using UnityEngine.UI;
 public class RecipeHUDController : MonoBehaviour
 {
     [Header("Tamaño General del HUD")]
-    [Tooltip("Factor de escala de toda la tarjeta de recetas (1 = tamaño original, 1.25 = +25%)")]
-    [SerializeField] private float escalaHUD = 1.25f;
+    [Tooltip("Factor de escala de toda la tarjeta de recetas (1.70 = +33% respecto al tamaño anterior)")]
+    [SerializeField] private float escalaTarjeta = 1.70f;
+    [SerializeField] private float margenIzquierdoPantalla = 24f;
 
     [Header("Referencias Opcionales (se autodetectan si se dejan vacías)")]
     [SerializeField] private TMP_Text tituloReceta;
@@ -81,7 +82,7 @@ public class RecipeHUDController : MonoBehaviour
         RectTransform rtHUD = GetComponent<RectTransform>();
         if (rtHUD != null)
         {
-            rtHUD.sizeDelta = new Vector2(rtHUD.sizeDelta.x, 286f);
+            rtHUD.sizeDelta = new Vector2(215f, 304f);
         }
 
         Transform panel = transform.Find("IngredientsPanel");
@@ -93,11 +94,11 @@ public class RecipeHUDController : MonoBehaviour
                 rtPanel.anchorMin = new Vector2(0f, 1f);
                 rtPanel.anchorMax = new Vector2(1f, 1f);
                 rtPanel.pivot = new Vector2(0.5f, 1f);
-                rtPanel.anchoredPosition = new Vector2(0f, -64f);
-                rtPanel.sizeDelta = new Vector2(-20f, 212f);
+                rtPanel.anchoredPosition = new Vector2(0f, -68f);
+                rtPanel.sizeDelta = new Vector2(-20f, 224f);
             }
 
-            float[] posicionesY = { -31f, -81f, -131f, -181f };
+            float[] posicionesY = { -33f, -86f, -139f, -192f };
             for (int i = 0; i < 4; i++)
             {
                 Transform row = panel.Find($"IngredientRow_{i + 1}");
@@ -107,7 +108,7 @@ public class RecipeHUDController : MonoBehaviour
                     if (rtRow != null)
                     {
                         rtRow.anchoredPosition = new Vector2(0f, posicionesY[i]);
-                        rtRow.sizeDelta = new Vector2(-10f, 44f);
+                        rtRow.sizeDelta = new Vector2(-10f, 46f);
                     }
                 }
             }
@@ -119,15 +120,27 @@ public class RecipeHUDController : MonoBehaviour
         RectTransform rt = GetComponent<RectTransform>();
         if (rt == null) return;
 
-        float escala = Mathf.Max(0.5f, escalaHUD);
-        Vector2 posOriginal = rt.anchoredPosition;
-        float ancho = rt.rect.width > 0f ? rt.rect.width : rt.sizeDelta.x;
-        float margenIzquierdo = Mathf.Max(18f, posOriginal.x - (ancho * rt.pivot.x));
+        float ancho = rt.sizeDelta.x > 0f ? rt.sizeDelta.x : 215f;
+        float alto = rt.sizeDelta.y > 0f ? rt.sizeDelta.y : 304f;
+
+        float escala = Mathf.Max(0.8f, escalaTarjeta);
+
+        // Limitar proporcionalmente en ventanas pequeñas para no invadir la zona jugable
+        if (Screen.width > 0 && Screen.height > 0)
+        {
+            float maxPorAncho = (Screen.width * 0.21f) / ancho;
+            float maxPorAlto = (Screen.height * 0.56f) / alto;
+            escala = Mathf.Min(escala, maxPorAncho, maxPorAlto);
+        }
+
+        rt.anchorMin = new Vector2(0f, 0.5f);
+        rt.anchorMax = new Vector2(0f, 0.5f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
 
         transform.localScale = Vector3.one * escala;
         rt.anchoredPosition = new Vector2(
-            margenIzquierdo + (ancho * rt.pivot.x * escala),
-            posOriginal.y
+            margenIzquierdoPantalla + (ancho * 0.5f * escala),
+            0f
         );
     }
 
@@ -168,7 +181,7 @@ public class RecipeHUDController : MonoBehaviour
         rtHeader.anchorMax = new Vector2(1f, 1f);
         rtHeader.pivot = new Vector2(0.5f, 1f);
         rtHeader.anchoredPosition = new Vector2(0f, -6f);
-        rtHeader.sizeDelta = new Vector2(-12f, 52f);
+        rtHeader.sizeDelta = new Vector2(-12f, 54f);
 
         fondoHeaderTitulo = tHeader.GetComponent<Image>();
         fondoHeaderTitulo.color = new Color(0.02f, 0.52f, 0.78f, 1f);
@@ -178,14 +191,14 @@ public class RecipeHUDController : MonoBehaviour
         rt.anchorMin = new Vector2(0f, 1f);
         rt.anchorMax = new Vector2(1f, 1f);
         rt.pivot = new Vector2(0.5f, 0.5f);
-        rt.anchoredPosition = new Vector2(0f, -32f);
-        rt.sizeDelta = new Vector2(-16f, 48f);
+        rt.anchoredPosition = new Vector2(0f, -33f);
+        rt.sizeDelta = new Vector2(-16f, 50f);
 
         tituloReceta.margin = Vector4.zero;
         tituloReceta.color = Color.white;
         tituloReceta.enableAutoSizing = true;
-        tituloReceta.fontSizeMin = 15f;
-        tituloReceta.fontSizeMax = 22f;
+        tituloReceta.fontSizeMin = 16f;
+        tituloReceta.fontSizeMax = 24f;
         tituloReceta.fontStyle = FontStyles.Bold;
         tituloReceta.textWrappingMode = TextWrappingModes.Normal;
         tituloReceta.overflowMode = TextOverflowModes.Overflow;
@@ -229,8 +242,8 @@ public class RecipeHUDController : MonoBehaviour
                 txtCant.margin = Vector4.zero;
                 txtCant.color = new Color(0.98f, 0.80f, 0.08f, 1f);
                 txtCant.enableAutoSizing = true;
-                txtCant.fontSizeMin = 14f;
-                txtCant.fontSizeMax = 20f;
+                txtCant.fontSizeMin = 15f;
+                txtCant.fontSizeMax = 21f;
                 txtCant.fontStyle = FontStyles.Bold;
                 txtCant.textWrappingMode = TextWrappingModes.NoWrap;
                 txtCant.alignment = TextAlignmentOptions.Center;
@@ -248,7 +261,7 @@ public class RecipeHUDController : MonoBehaviour
                 rtIcon.anchorMax = new Vector2(0.5f, 0.5f);
                 rtIcon.pivot = new Vector2(0.5f, 0.5f);
                 rtIcon.anchoredPosition = new Vector2(10f, 0f);
-                rtIcon.sizeDelta = new Vector2(40f, 40f);
+                rtIcon.sizeDelta = new Vector2(42f, 42f);
             }
 
             Image img = tIcon.GetComponent<Image>();
@@ -285,8 +298,8 @@ public class RecipeHUDController : MonoBehaviour
         txtOp.color = new Color(0.85f, 0.92f, 1f, 1f);
         txtOp.alignment = TextAlignmentOptions.Center;
         txtOp.enableAutoSizing = true;
-        txtOp.fontSizeMin = 15f;
-        txtOp.fontSizeMax = 22f;
+        txtOp.fontSizeMin = 16f;
+        txtOp.fontSizeMax = 23f;
         txtOp.fontStyle = FontStyles.Bold;
         txtOp.raycastTarget = false;
         textoOperador[indice] = txtOp;
@@ -303,8 +316,8 @@ public class RecipeHUDController : MonoBehaviour
         rtIcon2.anchorMin = new Vector2(0.5f, 0.5f);
         rtIcon2.anchorMax = new Vector2(0.5f, 0.5f);
         rtIcon2.pivot = new Vector2(0.5f, 0.5f);
-        rtIcon2.anchoredPosition = new Vector2(44f, 0f);
-        rtIcon2.sizeDelta = new Vector2(38f, 38f);
+        rtIcon2.anchoredPosition = new Vector2(46f, 0f);
+        rtIcon2.sizeDelta = new Vector2(40f, 40f);
 
         Image img2 = tIcon2.GetComponent<Image>();
         img2.preserveAspect = true;
@@ -384,12 +397,12 @@ public class RecipeHUDController : MonoBehaviour
             if (tieneDosIconos)
             {
                 rt1.anchoredPosition = new Vector2(-18f, 0f);
-                rt1.sizeDelta = new Vector2(36f, 36f);
+                rt1.sizeDelta = new Vector2(38f, 38f);
             }
             else
             {
                 rt1.anchoredPosition = string.IsNullOrEmpty(operador) ? new Vector2(10f, 0f) : new Vector2(18f, 0f);
-                rt1.sizeDelta = new Vector2(42f, 42f);
+                rt1.sizeDelta = new Vector2(44f, 44f);
             }
         }
 
@@ -398,7 +411,7 @@ public class RecipeHUDController : MonoBehaviour
             txtOp.text = operador;
             txtOp.gameObject.SetActive(!string.IsNullOrEmpty(operador));
             txtOp.rectTransform.anchoredPosition = tieneDosIconos
-                ? new Vector2(12f, 0f)
+                ? new Vector2(13f, 0f)
                 : new Vector2(-16f, 0f);
         }
 
@@ -409,8 +422,8 @@ public class RecipeHUDController : MonoBehaviour
             {
                 img2.sprite = icon2;
                 img2.color = Color.white;
-                img2.rectTransform.anchoredPosition = new Vector2(42f, 0f);
-                img2.rectTransform.sizeDelta = new Vector2(36f, 36f);
+                img2.rectTransform.anchoredPosition = new Vector2(45f, 0f);
+                img2.rectTransform.sizeDelta = new Vector2(38f, 38f);
             }
         }
     }

@@ -14,9 +14,9 @@ public class OrderManager : MonoBehaviour
 
     public enum TipoReceta
     {
-        CompuestoEstandar,  // Nivel 1 y 2: Matraz + Verde -> Reactor
-        SintesisBinaria,    // Nivel 2: Matraz + Verde + Azul -> Reactor
-        SueroCatalizado     // Nivel 2: Matraz + Verde -> Reactor -> Azul
+        CompuestoEstandar,
+        SintesisBinaria,
+        SueroCatalizado
     }
 
     public static OrderManager Instance { get; private set; }
@@ -112,7 +112,6 @@ public class OrderManager : MonoBehaviour
         if (recetasDisponibles == null)
             recetasDisponibles = new List<TipoReceta>();
 
-        // Si estamos en el Nivel 2 y la lista del Inspector solo tiene 1 receta, activamos las 3
         string nombreEscena = SceneManager.GetActiveScene().name;
         if (recetasDisponibles.Count <= 1 && (nombreEscena.Contains("Level02") || nombreEscena.Contains("Nivel2")))
         {
@@ -234,6 +233,7 @@ public class OrderManager : MonoBehaviour
         tiempoRestanteDemanda = duracionDemandaUrgente;
         temporizadorDemanda = 0f;
 
+        AudioManager.Instance?.PlayDemandaUrgente();
         RegistrarMensajeUI($"¡DEMANDA DEL BROKER! PUNTOS x{multiplicadorActual}", TipoFeedbackUI.DemandaUrgente, 3.5f);
     }
 
@@ -253,10 +253,10 @@ public class OrderManager : MonoBehaviour
 
         if (matraz.EstaCocinado)
         {
-            // Penalizar si el compuesto entregado no coincide con la receta pedida actualmente
             if (!CoincideConRecetaPedida(matraz.EstadoActual))
             {
                 puntuacionActual += penalizacionRecetaIncorrecta;
+                AudioManager.Instance?.PlayEntregaError();
                 RomperRacha($"¡FÓRMULA ERRÓNEA! Se pedía {ObtenerNombreCortoReceta(recetaActualPedida)} ({penalizacionRecetaIncorrecta} PTS)");
                 return true;
             }
@@ -292,15 +292,16 @@ public class OrderManager : MonoBehaviour
             }
             else
             {
+                AudioManager.Instance?.PlayEntregaOk();
                 SeleccionarSiguienteReceta();
             }
 
             return true;
         }
 
-        // Entregas erróneas (crudo o quemado)
         int penalizacion = matraz.EstaQuemado ? penalizacionQuemado : penalizacionSinCocinar;
         puntuacionActual += penalizacion;
+        AudioManager.Instance?.PlayEntregaError();
         RomperRacha(matraz.EstaQuemado ? $"¡RESIDUO QUEMADO! {penalizacion} PTS" : $"¡SIN PROCESAR! {penalizacion} PTS");
 
         return true;
@@ -324,12 +325,15 @@ public class OrderManager : MonoBehaviour
 
             if (puntuacionActual >= puntuacionObjetivo)
                 FinalizarPedido();
+            else
+                AudioManager.Instance?.PlayEntregaOk();
 
             return true;
         }
 
         int penalizacion = (estado == MatrazQuimico.EstadoMatraz.Quemado) ? penalizacionQuemado : penalizacionSinCocinar;
         puntuacionActual += penalizacion;
+        AudioManager.Instance?.PlayEntregaError();
         RomperRacha($"¡ENTREGA FALLIDA! {penalizacion} PTS");
         return true;
     }
@@ -361,6 +365,7 @@ public class OrderManager : MonoBehaviour
             gameOverManager = FindFirstObjectByType<GameOverManager>();
 
         pedidoCompletado = true;
+        AudioManager.Instance?.PlayNivelCompletado();
 
         if (tapaCaja != null)
             tapaCaja.SetActive(true);

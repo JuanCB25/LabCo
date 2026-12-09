@@ -9,10 +9,12 @@ public class MenuPausa : MonoBehaviour
     [Header("Paneles UI")]
     [Tooltip("Panel raíz del menú de pausa")]
     [SerializeField] private GameObject pausePanel;
-    [Tooltip("Contenedor con los botones principales (Reanudar, Controles, Reiniciar, Menú)")]
+    [Tooltip("Contenedor con los botones principales (Reanudar, Controles, Ajustes, Reiniciar, Menú)")]
     [SerializeField] private GameObject panelBotonesPrincipales;
     [Tooltip("Subpanel con la guía de controles de Jugador 1 y Jugador 2")]
     [SerializeField] private GameObject panelControles;
+    [Tooltip("Subpanel con los sliders de volumen de música y efectos")]
+    [SerializeField] private GameObject panelAjustesAudio;
 
     [Header("Referencias Externas")]
     [Tooltip("HUD de recetas que se oculta mientras está pausado")]
@@ -43,9 +45,17 @@ public class MenuPausa : MonoBehaviour
         {
             botonesPausa = pausePanel.GetComponentsInChildren<Button>(true);
             pausePanel.SetActive(false);
+            TMPro.TMP_Text txtControles = panelControles.GetComponentInChildren<TMPro.TMP_Text>(true);
+            if (txtControles != null && txtControles.text.Contains("Esprintar"))
+            {
+                txtControles.text = txtControles.text
+                    .Replace("Esprintar: <b>Shift Izq.</b>", "Dash: <b>Shift Izq. / Espacio</b>")
+                    .Replace("Esprintar: <b>RB / R1</b>", "Dash: <b>RB / R1</b>");
+            }        
         }
 
         if (panelControles != null) panelControles.SetActive(false);
+        if (panelAjustesAudio != null) panelAjustesAudio.SetActive(false);
     }
 
     private void Update()
@@ -61,7 +71,9 @@ public class MenuPausa : MonoBehaviour
         {
             if (estaPausado)
             {
-                if (panelControles != null && panelControles.activeSelf)
+                if (panelAjustesAudio != null && panelAjustesAudio.activeSelf)
+                    CerrarAjustesAudio();
+                else if (panelControles != null && panelControles.activeSelf)
                     CerrarControles();
                 else
                     ReanudarPartida();
@@ -75,18 +87,23 @@ public class MenuPausa : MonoBehaviour
 
         if (!estaPausado) return;
 
-        // Botón B / Círculo en mando para retroceder dentro de la pausa
         bool pulsarAtras = Input.GetKeyDown(KeyCode.Joystick1Button1) ||
                            (Gamepad.current != null && Gamepad.current.buttonEast.wasPressedThisFrame);
 
         if (pulsarAtras)
         {
-            if (panelControles != null && panelControles.activeSelf)
+            if (panelAjustesAudio != null && panelAjustesAudio.activeSelf)
+                CerrarAjustesAudio();
+            else if (panelControles != null && panelControles.activeSelf)
                 CerrarControles();
             else
                 ReanudarPartida();
             return;
         }
+
+        // Si el subpanel de ajustes de audio está abierto, él gestiona sus propios sliders
+        if (panelAjustesAudio != null && panelAjustesAudio.activeSelf)
+            return;
 
         GestionarNavegacionPausa();
     }
@@ -106,7 +123,6 @@ public class MenuPausa : MonoBehaviour
             seleccionado = EventSystem.current.currentSelectedGameObject;
         }
 
-        // Respaldo para mandos genéricos si el New Input System no los mapea como Gamepad
         if (Gamepad.current == null && seleccionado != null)
         {
             if (cooldownNavegacion > 0f)
@@ -142,7 +158,6 @@ public class MenuPausa : MonoBehaviour
             }
         }
 
-        // Resaltar visualmente el botón seleccionado en pausa
         if (botonesPausa != null)
         {
             foreach (Button btn in botonesPausa)
@@ -157,12 +172,15 @@ public class MenuPausa : MonoBehaviour
 
     public void PausarPartida()
     {
+        AudioManager.Instance?.PlayUiClic();
+        AudioManager.Instance?.PausarAudioGameplay(true);
         estaPausado = true;
         Time.timeScale = 0f;
 
         if (pausePanel != null) pausePanel.SetActive(true);
         if (panelBotonesPrincipales != null) panelBotonesPrincipales.SetActive(true);
         if (panelControles != null) panelControles.SetActive(false);
+        if (panelAjustesAudio != null) panelAjustesAudio.SetActive(false);
         if (panelRecetasHUD != null) panelRecetasHUD.SetActive(false);
 
         if (botonReanudarMando == null && panelBotonesPrincipales != null)
@@ -176,11 +194,14 @@ public class MenuPausa : MonoBehaviour
 
     public void ReanudarPartida()
     {
+        AudioManager.Instance?.PlayUiClic();
+        AudioManager.Instance?.PausarAudioGameplay(false);
         estaPausado = false;
         Time.timeScale = 1f;
 
         if (pausePanel != null) pausePanel.SetActive(false);
         if (panelControles != null) panelControles.SetActive(false);
+        if (panelAjustesAudio != null) panelAjustesAudio.SetActive(false);
         if (panelRecetasHUD != null) panelRecetasHUD.SetActive(true);
 
         if (EventSystem.current != null)
@@ -191,7 +212,9 @@ public class MenuPausa : MonoBehaviour
 
     public void AbrirControles()
     {
+        AudioManager.Instance?.PlayUiClic();
         if (panelBotonesPrincipales != null) panelBotonesPrincipales.SetActive(false);
+        if (panelAjustesAudio != null) panelAjustesAudio.SetActive(false);
         if (panelControles != null) panelControles.SetActive(true);
 
         if (botonVolverControlesMando == null && panelControles != null)
@@ -205,7 +228,25 @@ public class MenuPausa : MonoBehaviour
 
     public void CerrarControles()
     {
+        AudioManager.Instance?.PlayUiClic();
         if (panelControles != null) panelControles.SetActive(false);
+        if (panelBotonesPrincipales != null) panelBotonesPrincipales.SetActive(true);
+
+        SeleccionarBotonMando(botonReanudarMando);
+    }
+
+    public void AbrirAjustesAudio()
+    {
+        AudioManager.Instance?.PlayUiClic();
+        if (panelBotonesPrincipales != null) panelBotonesPrincipales.SetActive(false);
+        if (panelControles != null) panelControles.SetActive(false);
+        if (panelAjustesAudio != null) panelAjustesAudio.SetActive(true);
+    }
+
+    public void CerrarAjustesAudio()
+    {
+        AudioManager.Instance?.PlayUiClic();
+        if (panelAjustesAudio != null) panelAjustesAudio.SetActive(false);
         if (panelBotonesPrincipales != null) panelBotonesPrincipales.SetActive(true);
 
         SeleccionarBotonMando(botonReanudarMando);
@@ -213,12 +254,14 @@ public class MenuPausa : MonoBehaviour
 
     public void ReiniciarNivel()
     {
+        AudioManager.Instance?.PlayUiClic();
         Time.timeScale = 1f;
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 
     public void VolverAlMenuPrincipal()
     {
+        AudioManager.Instance?.PlayUiClic();
         Time.timeScale = 1f;
         SceneManager.LoadScene(mainMenuSceneName);
     }

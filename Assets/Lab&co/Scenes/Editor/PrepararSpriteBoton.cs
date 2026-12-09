@@ -865,4 +865,363 @@ public static class PrepararSpriteBoton
         mat.SetColor("_BaseColor", color);
         mr.sharedMaterial = mat;
     }
+
+    [MenuItem("Lab & Co/6. Crear y Conectar AudioManager", false, 15)]
+    public static void CrearYConectarAudioManager()
+    {
+        AudioManager manager = Object.FindFirstObjectByType<AudioManager>();
+        if (manager == null)
+        {
+            GameObject go = new GameObject("AudioManager");
+            Undo.RegisterCreatedObjectUndo(go, "Crear AudioManager");
+            manager = go.AddComponent<AudioManager>();
+        }
+
+        Undo.RecordObject(manager, "Asignar Clips AudioManager");
+        SerializedObject so = new SerializedObject(manager);
+
+        so.FindProperty("bgmMenu").objectReferenceValue = BuscarAudioClip("bgm_menu");
+        so.FindProperty("bgmGameplay").objectReferenceValue = BuscarAudioClip("bgm_gameplay");
+        so.FindProperty("sfxCoger").objectReferenceValue = BuscarAudioClip("sfx_coger");
+        so.FindProperty("sfxSoltar").objectReferenceValue = BuscarAudioClip("sfx_soltar");
+        so.FindProperty("sfxLanzar").objectReferenceValue = BuscarAudioClip("sfx_lanzar");
+        so.FindProperty("sfxDispensador").objectReferenceValue = BuscarAudioClip("sfx_dispensador");
+        so.FindProperty("sfxBasura").objectReferenceValue = BuscarAudioClip("sfx_basura");
+        so.FindProperty("sfxVerterReactivo").objectReferenceValue = BuscarAudioClip("sfx_verter_reactivo");
+        so.FindProperty("sfxReactorInicio").objectReferenceValue = BuscarAudioClip("sfx_reactor_inicio");
+        so.FindProperty("sfxReactorBurbujeo").objectReferenceValue = BuscarAudioClip("sfx_reactor_burbujeo");
+        so.FindProperty("sfxReactorListo").objectReferenceValue = BuscarAudioClip("sfx_reactor_listo");
+        so.FindProperty("sfxReactorPeligro").objectReferenceValue = BuscarAudioClip("sfx_reactor_peligro");
+        so.FindProperty("sfxQuemado").objectReferenceValue = BuscarAudioClip("sfx_quemado");
+        so.FindProperty("sfxEntregaOk").objectReferenceValue = BuscarAudioClip("sfx_entrega_ok");
+        so.FindProperty("sfxEntregaError").objectReferenceValue = BuscarAudioClip("sfx_entrega_error");
+        so.FindProperty("sfxDemandaUrgente").objectReferenceValue = BuscarAudioClip("sfx_demanda_urgente");
+        so.FindProperty("sfxRelojTic").objectReferenceValue = BuscarAudioClip("sfx_reloj_tic");
+        so.FindProperty("sfxUiClic").objectReferenceValue = BuscarAudioClip("sfx_ui_clic");
+        so.FindProperty("sfxNivelCompletado").objectReferenceValue = BuscarAudioClip("sfx_nivel_completado");
+        so.FindProperty("sfxGameOver").objectReferenceValue = BuscarAudioClip("sfx_game_over");
+
+        so.ApplyModifiedProperties();
+        EditorUtility.SetDirty(manager);
+        EditorSceneManager.MarkSceneDirty(manager.gameObject.scene);
+        Debug.Log("[Lab & Co] ¡Los 20 clips de audio se han conectado al AudioManager! Guarda la escena con Ctrl + S.");
+    }
+
+    private static AudioClip BuscarAudioClip(string nombreArchivo)
+    {
+        string[] guids = AssetDatabase.FindAssets($"{nombreArchivo} t:AudioClip");
+        foreach (string guid in guids)
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            if (Path.GetFileNameWithoutExtension(path).Equals(nombreArchivo, System.StringComparison.OrdinalIgnoreCase))
+            {
+                return AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+            }
+        }
+        return null;
+    }
+
+    [MenuItem("Lab & Co/7. Crear Panel Ajustes Audio (Menu Principal)", false, 16)]
+    public static void CrearPanelAjustesMenuPrincipal()
+    {
+        MenuController menu = Object.FindFirstObjectByType<MenuController>();
+        Canvas canvas = Object.FindFirstObjectByType<Canvas>();
+        if (menu == null || canvas == null)
+        {
+            EditorUtility.DisplayDialog("Lab & Co", "Abre primero la escena mainMenu.unity.", "Vale");
+            return;
+        }
+
+        Sprite spriteBoton = ObtenerSpriteBotonCalibrado();
+        TMP_FontAsset fuente = BuscarFuenteLabCo();
+
+        // 1. Botón AJUSTES arriba a la izquierda (simétrico al botón SALIR de arriba a la derecha)
+        Transform tBtnExistente = canvas.transform.Find("Button_Ajustes");
+        if (tBtnExistente != null) Undo.DestroyObjectImmediate(tBtnExistente.gameObject);
+
+        Button btnAjustes = CrearBotonEstilizadoEditor(
+            canvas.transform, "Button_Ajustes", "AJUSTES",
+            new Vector2(126f, -48f), new Vector2(210f, 60f),
+            spriteBoton, fuente, new Color(0.95f, 0.55f, 0.08f, 1f), 22f,
+            anchorFijo: new Vector2(0f, 1f)
+        );
+        UnityEditor.Events.UnityEventTools.AddPersistentListener(btnAjustes.onClick, menu.AbrirAjustesAudio);
+
+        // 2. Panel modal de Ajustes de Audio
+        Transform tPanelExistente = canvas.transform.Find("PanelAjustesAudio");
+        if (tPanelExistente != null) Undo.DestroyObjectImmediate(tPanelExistente.gameObject);
+
+        GameObject panel = ConstruirPanelAjustesAudio(canvas.transform, spriteBoton, fuente, cerrarCallback: menu.CerrarAjustesAudio);
+        panel.SetActive(false);
+
+        // 3. Conectar referencias en MenuController
+        SerializedObject so = new SerializedObject(menu);
+        so.FindProperty("panelAjustesAudio").objectReferenceValue = panel;
+        so.FindProperty("botonAbrirAjustesMando").objectReferenceValue = btnAjustes.gameObject;
+        so.ApplyModifiedProperties();
+
+        EditorSceneManager.MarkSceneDirty(canvas.gameObject.scene);
+        AssetDatabase.SaveAssets();
+        Debug.Log("[Lab & Co] ¡Botón y Panel de Ajustes de Audio creados en mainMenu! Guarda con Ctrl + S.");
+    }
+
+    [MenuItem("Lab & Co/8. Crear Panel Ajustes Audio (Pausa Nivel Actual)", false, 17)]
+    public static void CrearPanelAjustesEnPausa()
+    {
+        MenuPausa menuPausa = Object.FindFirstObjectByType<MenuPausa>();
+        Transform tPausePanel = EncontrarTransformEnCanvas("PausePanel");
+        if (menuPausa == null || tPausePanel == null)
+        {
+            EditorUtility.DisplayDialog("Lab & Co", "Abre primero una escena de nivel (Level01_Sotano o Level02_Sotano).", "Vale");
+            return;
+        }
+
+        Sprite spriteBoton = ObtenerSpriteBotonCalibrado();
+        TMP_FontAsset fuente = BuscarFuenteLabCo();
+
+        Transform tBotonesPausa = tPausePanel.Find("BotonesPausa");
+        if (tBotonesPausa != null)
+        {
+            Undo.RegisterFullObjectHierarchyUndo(tBotonesPausa.gameObject, "Añadir Boton Ajustes Pausa");
+            RectTransform rtBox = tBotonesPausa.GetComponent<RectTransform>();
+            ConfigurarRectCentro(rtBox, Vector2.zero, new Vector2(520f, 560f));
+
+            // Reubicar el título PAUSA arriba
+            for (int i = 0; i < tBotonesPausa.childCount; i++)
+            {
+                Transform hijo = tBotonesPausa.GetChild(i);
+                if (hijo.GetComponent<Button>() != null) continue;
+                TMP_Text txt = hijo.GetComponent<TMP_Text>();
+                if (txt != null)
+                {
+                    ConfigurarRectCentro(txt.rectTransform, new Vector2(0f, 215f), new Vector2(440f, 65f));
+                }
+            }
+
+            // Eliminar Btn_Ajustes anterior si ya existía
+            Transform tPrev = tBotonesPausa.Find("Btn_Ajustes");
+            if (tPrev != null) Undo.DestroyObjectImmediate(tPrev.gameObject);
+
+            // Reacomodar los 4 botones existentes para hacer hueco al 5º botón (AJUSTES)
+            foreach (Button b in tBotonesPausa.GetComponentsInChildren<Button>(true))
+            {
+                string n = b.name.ToLower();
+                RectTransform rtB = b.GetComponent<RectTransform>();
+                if (n.Contains("reanudar"))
+                    ConfigurarRectCentro(rtB, new Vector2(0f, 122f), new Vector2(340f, 64f));
+                else if (n.Contains("control"))
+                    ConfigurarRectCentro(rtB, new Vector2(0f, 46f), new Vector2(340f, 64f));
+                else if (n.Contains("reiniciar"))
+                    ConfigurarRectCentro(rtB, new Vector2(0f, -106f), new Vector2(340f, 64f));
+                else if (n.Contains("menu"))
+                    ConfigurarRectCentro(rtB, new Vector2(0f, -182f), new Vector2(340f, 64f));
+            }
+
+            Button btnAjustes = CrearBotonEstilizadoEditor(
+                tBotonesPausa, "Btn_Ajustes", "AJUSTES",
+                new Vector2(0f, -30f), new Vector2(340f, 64f),
+                spriteBoton, fuente, new Color(0.95f, 0.55f, 0.08f, 1f), 25f
+            );
+            UnityEditor.Events.UnityEventTools.AddPersistentListener(btnAjustes.onClick, menuPausa.AbrirAjustesAudio);
+        }
+
+        Transform tPanelExistente = tPausePanel.Find("PanelAjustesAudio");
+        if (tPanelExistente != null) Undo.DestroyObjectImmediate(tPanelExistente.gameObject);
+
+        GameObject panel = ConstruirPanelAjustesAudio(tPausePanel, spriteBoton, fuente, cerrarCallback: menuPausa.CerrarAjustesAudio);
+        panel.SetActive(false);
+
+        SerializedObject so = new SerializedObject(menuPausa);
+        so.FindProperty("panelAjustesAudio").objectReferenceValue = panel;
+        so.ApplyModifiedProperties();
+
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        AssetDatabase.SaveAssets();
+        Debug.Log("[Lab & Co] ¡Ajustes de Audio añadidos al Menú de Pausa! Guarda con Ctrl + S.");
+    }
+
+    private static GameObject ConstruirPanelAjustesAudio(Transform padre, Sprite spriteBoton, TMP_FontAsset fuente, UnityEngine.Events.UnityAction cerrarCallback)
+    {
+        GameObject overlay = new GameObject("PanelAjustesAudio", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        Undo.RegisterCreatedObjectUndo(overlay, "Crear PanelAjustesAudio");
+        overlay.transform.SetParent(padre, false);
+
+        RectTransform rtOverlay = overlay.GetComponent<RectTransform>();
+        rtOverlay.anchorMin = Vector2.zero;
+        rtOverlay.anchorMax = Vector2.one;
+        rtOverlay.offsetMin = new Vector2(-12f, -12f);
+        rtOverlay.offsetMax = new Vector2(12f, 12f);
+
+        Image imgOverlay = overlay.GetComponent<Image>();
+        imgOverlay.color = new Color(0.035f, 0.05f, 0.085f, 0.90f);
+
+        // Tarjeta central
+        GameObject tarjeta = new GameObject("TarjetaAjustes", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        tarjeta.transform.SetParent(overlay.transform, false);
+        ConfigurarRectCentro(tarjeta.GetComponent<RectTransform>(), Vector2.zero, new Vector2(720f, 460f));
+        tarjeta.GetComponent<Image>().color = new Color(0.08f, 0.11f, 0.17f, 0.98f);
+
+        // Título
+        TMP_Text titulo = CrearEtiquetaEditor(tarjeta.transform, "TituloAjustes", "AJUSTES DE SONIDO", new Vector2(0f, 165f), new Vector2(640f, 65f), fuente, 42f, new Color(0f, 0.83f, 1f, 1f), TextAlignmentOptions.Center);
+        AsegurarSombraTexto(titulo.gameObject);
+
+        // Fila 1: MÚSICA
+        CrearEtiquetaEditor(tarjeta.transform, "LabelMusica", "MÚSICA", new Vector2(-215f, 65f), new Vector2(190f, 45f), fuente, 28f, Color.white, TextAlignmentOptions.Left);
+        TMP_Text txtPctMusica = CrearEtiquetaEditor(tarjeta.transform, "PctMusica", "28%", new Vector2(245f, 65f), new Vector2(110f, 45f), fuente, 28f, new Color(0.98f, 0.80f, 0.08f, 1f), TextAlignmentOptions.Right);
+        Slider sliderMusica = CrearSliderEditor(tarjeta.transform, "SliderMusica", new Vector2(20f, 65f), new Vector2(300f, 34f), new Color(0f, 0.83f, 1f, 1f));
+
+        // Fila 2: EFECTOS (SFX)
+        CrearEtiquetaEditor(tarjeta.transform, "LabelSFX", "EFECTOS", new Vector2(-215f, -25f), new Vector2(190f, 45f), fuente, 28f, Color.white, TextAlignmentOptions.Left);
+        TMP_Text txtPctSFX = CrearEtiquetaEditor(tarjeta.transform, "PctSFX", "85%", new Vector2(245f, -25f), new Vector2(110f, 45f), fuente, 28f, new Color(0.98f, 0.80f, 0.08f, 1f), TextAlignmentOptions.Right);
+        Slider sliderSFX = CrearSliderEditor(tarjeta.transform, "SliderSFX", new Vector2(20f, -25f), new Vector2(300f, 34f), new Color(0.13f, 0.77f, 0.37f, 1f));
+
+        // Botón VOLVER
+        Button btnVolver = CrearBotonEstilizadoEditor(
+            tarjeta.transform, "Btn_VolverAudio", "VOLVER",
+            new Vector2(0f, -145f), new Vector2(300f, 68f),
+            spriteBoton, fuente, new Color(0.17f, 0.77f, 0.66f, 1f), 26f
+        );
+        UnityEditor.Events.UnityEventTools.AddPersistentListener(btnVolver.onClick, cerrarCallback);
+
+        // Navegación explícita arriba/abajo para mando y teclado
+        Navigation navM = sliderMusica.navigation;
+        navM.mode = Navigation.Mode.Explicit;
+        navM.selectOnDown = sliderSFX;
+        sliderMusica.navigation = navM;
+
+        Navigation navS = sliderSFX.navigation;
+        navS.mode = Navigation.Mode.Explicit;
+        navS.selectOnUp = sliderMusica;
+        navS.selectOnDown = btnVolver;
+        sliderSFX.navigation = navS;
+
+        Navigation navV = btnVolver.navigation;
+        navV.mode = Navigation.Mode.Explicit;
+        navV.selectOnUp = sliderSFX;
+        btnVolver.navigation = navV;
+
+        // Conectar componente AjustesAudioUI
+        AjustesAudioUI ui = overlay.AddComponent<AjustesAudioUI>();
+        SerializedObject soUI = new SerializedObject(ui);
+        soUI.FindProperty("sliderMusica").objectReferenceValue = sliderMusica;
+        soUI.FindProperty("textoPorcentajeMusica").objectReferenceValue = txtPctMusica;
+        soUI.FindProperty("sliderSFX").objectReferenceValue = sliderSFX;
+        soUI.FindProperty("textoPorcentajeSFX").objectReferenceValue = txtPctSFX;
+        soUI.FindProperty("botonVolver").objectReferenceValue = btnVolver;
+        soUI.ApplyModifiedProperties();
+
+        return overlay;
+    }
+
+    private static TMP_Text CrearEtiquetaEditor(Transform padre, string nombre, string texto, Vector2 pos, Vector2 size, TMP_FontAsset fuente, float fontSize, Color color, TextAlignmentOptions align)
+    {
+        GameObject go = new GameObject(nombre, typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        go.transform.SetParent(padre, false);
+        ConfigurarRectCentro(go.GetComponent<RectTransform>(), pos, size);
+
+        TMP_Text tmp = go.GetComponent<TMP_Text>();
+        if (fuente != null) tmp.font = fuente;
+        tmp.text = texto;
+        tmp.fontSize = fontSize;
+        tmp.fontStyle = FontStyles.Bold;
+        tmp.color = color;
+        tmp.alignment = align;
+        tmp.textWrappingMode = TextWrappingModes.NoWrap;
+        return tmp;
+    }
+
+    private static Slider CrearSliderEditor(Transform padre, string nombre, Vector2 pos, Vector2 size, Color colorRelleno)
+    {
+        GameObject goSlider = new GameObject(nombre, typeof(RectTransform), typeof(Slider));
+        goSlider.transform.SetParent(padre, false);
+        RectTransform rtSlider = goSlider.GetComponent<RectTransform>();
+        ConfigurarRectCentro(rtSlider, pos, size);
+
+        // Fondo oscuro del carril
+        GameObject bg = new GameObject("Background", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        bg.transform.SetParent(goSlider.transform, false);
+        RectTransform rtBg = bg.GetComponent<RectTransform>();
+        rtBg.anchorMin = new Vector2(0f, 0.25f);
+        rtBg.anchorMax = new Vector2(1f, 0.75f);
+        rtBg.offsetMin = Vector2.zero;
+        rtBg.offsetMax = Vector2.zero;
+        bg.GetComponent<Image>().color = new Color(0.16f, 0.21f, 0.31f, 1f);
+
+        // Área de relleno
+        GameObject fillArea = new GameObject("Fill Area", typeof(RectTransform));
+        fillArea.transform.SetParent(goSlider.transform, false);
+        RectTransform rtFillArea = fillArea.GetComponent<RectTransform>();
+        rtFillArea.anchorMin = new Vector2(0f, 0.25f);
+        rtFillArea.anchorMax = new Vector2(1f, 0.75f);
+        rtFillArea.offsetMin = new Vector2(4f, 0f);
+        rtFillArea.offsetMax = new Vector2(-4f, 0f);
+
+        GameObject fill = new GameObject("Fill", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        fill.transform.SetParent(fillArea.transform, false);
+        RectTransform rtFill = fill.GetComponent<RectTransform>();
+        rtFill.anchorMin = Vector2.zero;
+        rtFill.anchorMax = Vector2.one;
+        rtFill.offsetMin = Vector2.zero;
+        rtFill.offsetMax = Vector2.zero;
+        fill.GetComponent<Image>().color = colorRelleno;
+
+        // Área del tirador
+        GameObject handleArea = new GameObject("Handle Slide Area", typeof(RectTransform));
+        handleArea.transform.SetParent(goSlider.transform, false);
+        RectTransform rtHandleArea = handleArea.GetComponent<RectTransform>();
+        rtHandleArea.anchorMin = Vector2.zero;
+        rtHandleArea.anchorMax = Vector2.one;
+        rtHandleArea.offsetMin = new Vector2(12f, 0f);
+        rtHandleArea.offsetMax = new Vector2(-12f, 0f);
+
+        GameObject handle = new GameObject("Handle", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        handle.transform.SetParent(handleArea.transform, false);
+        RectTransform rtHandle = handle.GetComponent<RectTransform>();
+        rtHandle.sizeDelta = new Vector2(26f, 38f);
+        Image imgHandle = handle.GetComponent<Image>();
+        imgHandle.color = Color.white;
+
+        Slider slider = goSlider.GetComponent<Slider>();
+        slider.fillRect = rtFill;
+        slider.handleRect = rtHandle;
+        slider.targetGraphic = imgHandle;
+        slider.direction = Slider.Direction.LeftToRight;
+
+        ColorBlock cb = slider.colors;
+        cb.normalColor = Color.white;
+        cb.highlightedColor = new Color(0.98f, 0.80f, 0.08f, 1f);
+        cb.selectedColor = new Color(0.98f, 0.80f, 0.08f, 1f);
+        cb.pressedColor = new Color(0.85f, 0.85f, 0.85f, 1f);
+        slider.colors = cb;
+
+        return slider;
+    }
+
+    private static Button CrearBotonEstilizadoEditor(Transform padre, string nombre, string etiqueta, Vector2 pos, Vector2 size, Sprite spriteBoton, TMP_FontAsset fuente, Color colorInterior, float maxFont, Vector2? anchorFijo = null)
+    {
+        GameObject goBtn = new GameObject(nombre, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
+        goBtn.transform.SetParent(padre, false);
+
+        RectTransform rt = goBtn.GetComponent<RectTransform>();
+        if (anchorFijo.HasValue)
+        {
+            rt.anchorMin = anchorFijo.Value;
+            rt.anchorMax = anchorFijo.Value;
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+        }
+        else
+        {
+            ConfigurarRectCentro(rt, pos, size);
+        }
+
+        GameObject goTxt = new GameObject("Text (TMP)", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        goTxt.transform.SetParent(goBtn.transform, false);
+        goTxt.GetComponent<TMP_Text>().text = etiqueta;
+
+        Button btn = goBtn.GetComponent<Button>();
+        EstilizarBotonLabCo(btn, spriteBoton, fuente, colorInterior, maxFont);
+        return btn;
+    }
 }

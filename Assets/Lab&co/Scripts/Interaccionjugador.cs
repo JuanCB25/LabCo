@@ -74,13 +74,11 @@ public class InteraccionJugador : MonoBehaviour
     {
         if (Time.timeScale == 0f || estaLanzando) return;
 
-        // Tecla de Interacción (Coger / Colocar / Soltar)
         if (EsTeclaInteractuarPulsada())
         {
             GestionarInteraccion();
         }
 
-        // Tecla de Lanzar
         if (EsTeclaLanzarPulsada() && objetoEnMano != null)
         {
             LanzarObjeto();
@@ -95,7 +93,6 @@ public class InteraccionJugador : MonoBehaviour
         }
         else
         {
-            // Mando: Botón A (Xbox) / Cruz X (PlayStation) + respaldo Enter
             return Input.GetKeyDown(KeyCode.Joystick1Button0) ||
                    Input.GetKeyDown(KeyCode.Return) ||
                    Input.GetKeyDown(KeyCode.KeypadEnter);
@@ -110,7 +107,6 @@ public class InteraccionJugador : MonoBehaviour
         }
         else
         {
-            // Mando: Botón X (Xbox) / Cuadrado (PS) o Botón B (Xbox) / Círculo (PS) + respaldo Backspace
             return Input.GetKeyDown(KeyCode.Joystick1Button2) ||
                    Input.GetKeyDown(KeyCode.Joystick1Button1) ||
                    Input.GetKeyDown(KeyCode.Backspace);
@@ -122,7 +118,6 @@ public class InteraccionJugador : MonoBehaviour
         Vector3 puntoDeteccion = transform.position + Vector3.up * 0.7f + transform.forward * distanciaFrontal;
         Collider[] detectados = Physics.OverlapSphere(puntoDeteccion, radioDeteccion, capaObjetos);
 
-        // 1. PRIORIDAD: Buscar mesa cercana (priorizando DeliveryStation si está elevada sobre una mesa)
         MesaLaboratorio mesaCandidata = null;
         float distanciaMinima = float.MaxValue;
         bool candidataEsEntrega = false;
@@ -156,13 +151,19 @@ public class InteraccionJugador : MonoBehaviour
 
         if (mesaCandidata != null)
         {
-            // 1. Mesa libre: intentar colocar o entregar el objeto que llevamos
+            // 1. Mesa libre: colocar o entregar
             if (objetoEnMano != null && mesaCandidata.PuedeRecibirItem())
             {
                 RestaurarHoldPoint();
+                bool tieneSonidoPropio = (mesaCandidata is DeliveryStation) ||
+                                         (mesaCandidata is BasuraLaboratorio) ||
+                                         (mesaCandidata is ReactorQuimico);
+
                 if (mesaCandidata.ColocarItem(objetoEnMano))
                 {
                     objetoEnMano = null;
+                    if (!tieneSonidoPropio)
+                        AudioManager.Instance?.PlaySoltar();
                 }
                 return;
             }
@@ -172,23 +173,31 @@ public class InteraccionJugador : MonoBehaviour
             {
                 if (holdPoint == null) return;
 
+                bool esDispensador = mesaCandidata is DispensadorItem;
                 ItemRecogible itemObtenido = mesaCandidata.RetirarItem();
                 if (itemObtenido != null)
                 {
                     CogerItemEnMano(itemObtenido);
+                    if (esDispensador)
+                        AudioManager.Instance?.PlayDispensador();
+                    else
+                        AudioManager.Instance?.PlayCoger();
                 }
                 return;
             }
 
-            // 3. Mesa ocupada y tenemos objeto en mano: intentar combinar (vertido)
+            // 3. Mesa ocupada y objeto en mano: verter reactivo
             if (objetoEnMano != null && mesaCandidata.EstaOcupada)
             {
-                mesaCandidata.IntentarCombinarConItem(ref objetoEnMano);
+                if (mesaCandidata.IntentarCombinarConItem(ref objetoEnMano))
+                {
+                    AudioManager.Instance?.PlayVerterReactivo();
+                }
                 return;
             }
         }
 
-        // 2. SEGUNDA OPCIÓN: Suelo
+        // 4. Suelo
         if (objetoEnMano != null)
         {
             SoltarObjetoEnSuelo();
@@ -197,13 +206,13 @@ public class InteraccionJugador : MonoBehaviour
         {
             foreach (Collider col in detectados)
             {
-                // Ignorar colisiones consigo mismo o sus propios hijos
                 if (col.gameObject == gameObject || col.transform.IsChildOf(transform)) continue;
 
                 ItemRecogible itemSuelo = col.GetComponentInParent<ItemRecogible>();
                 if (itemSuelo != null)
                 {
                     CogerItemEnMano(itemSuelo);
+                    AudioManager.Instance?.PlayCoger();
                     return;
                 }
             }
@@ -217,7 +226,6 @@ public class InteraccionJugador : MonoBehaviour
         objetoEnMano = item;
         objetoEnMano.Coger(holdPoint);
 
-        // Alinear la boca/cuello del matraz con el holdPoint
         Transform puntoAgarre = BuscarPuntoAgarre(objetoEnMano.transform, nombrePuntoAgarre);
         if (puntoAgarre != null)
         {
@@ -309,8 +317,8 @@ public class InteraccionJugador : MonoBehaviour
         objetoEnMano = null;
 
         item.Soltar();
+        AudioManager.Instance?.PlaySoltar();
 
-        // Posicionar por delante de la cápsula del jugador para evitar expulsión física por solapamiento
         item.transform.position = transform.position + transform.forward * 0.65f + Vector3.up * 0.85f;
 
         Rigidbody rb = item.GetComponent<Rigidbody>();
@@ -363,6 +371,7 @@ public class InteraccionJugador : MonoBehaviour
 
             Vector3 dirLanzamiento = (transform.forward + Vector3.up * anguloElevacion).normalized;
             item.Lanzar(dirLanzamiento, fuerzaLanzamiento);
+            AudioManager.Instance?.PlayLanzar();
         }
 
         RestaurarHoldPoint();

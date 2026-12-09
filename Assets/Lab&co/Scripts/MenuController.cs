@@ -24,6 +24,10 @@ public class MenuController : MonoBehaviour
     [Tooltip("Opcional: recuadro interior de créditos si Panel Creditos ocupa toda la pantalla")]
     [SerializeField] private RectTransform areaVentanaCreditos;
 
+    [Header("Panel de Ajustes de Audio")]
+    [SerializeField] private GameObject panelAjustesAudio;
+    [SerializeField] private GameObject botonAbrirAjustesMando;
+
     [Header("Animación Visual")]
     [SerializeField] private float amplitudFlotacionTitulo = 6f;
     [SerializeField] private float velocidadFlotacionTitulo = 2f;
@@ -47,9 +51,10 @@ public class MenuController : MonoBehaviour
         }
 
         if (panelCreditos != null)
-        {
             panelCreditos.SetActive(false);
-        }
+
+        if (panelAjustesAudio != null)
+            panelAjustesAudio.SetActive(false);
 
         RegistrarBotonesAnimables();
 
@@ -81,6 +86,7 @@ public class MenuController : MonoBehaviour
 
         AgregarBotonSiExiste(botonInicialMando);
         AgregarBotonSiExiste(botonAbrirCreditosMando);
+        AgregarBotonSiExiste(botonAbrirAjustesMando);
     }
 
     private void AgregarBotonSiExiste(GameObject go)
@@ -103,12 +109,26 @@ public class MenuController : MonoBehaviour
 
         if (EventSystem.current == null) return;
 
-        // No robar el foco mientras el SplashScreen siga activo
         SplashScreenController splashActivo = FindFirstObjectByType<SplashScreenController>();
         if (splashActivo != null && splashActivo.gameObject.activeInHierarchy)
             return;
 
-        // Modo Créditos abierto: bloquear fondo y cerrar con Círculo/B, Escape o clic fuera
+        // Modo Ajustes de Audio abierto
+        if (panelAjustesAudio != null && panelAjustesAudio.activeSelf)
+        {
+            bool cerrarAudio =
+                Input.GetKeyDown(KeyCode.Escape) ||
+                Input.GetKeyDown(KeyCode.Joystick1Button1) ||
+                (Gamepad.current != null && Gamepad.current.buttonEast.wasPressedThisFrame);
+
+            if (cerrarAudio)
+            {
+                CerrarAjustesAudio();
+            }
+            return;
+        }
+
+        // Modo Créditos abierto
         if (panelCreditos != null && panelCreditos.activeSelf)
         {
             if (EventSystem.current.currentSelectedGameObject != null)
@@ -132,7 +152,6 @@ public class MenuController : MonoBehaviour
             return;
         }
 
-        // Recuperar foco automáticamente si el jugador hizo clic fuera con el ratón
         GameObject seleccionado = EventSystem.current.currentSelectedGameObject;
         if (seleccionado == null || !seleccionado.activeInHierarchy)
         {
@@ -140,13 +159,11 @@ public class MenuController : MonoBehaviour
             seleccionado = EventSystem.current.currentSelectedGameObject;
         }
 
-        // Respaldo de navegación para mandos genéricos que no detecta el New Input System
         if (Gamepad.current == null)
         {
             ProcesarNavegacionLegacy(seleccionado);
         }
 
-        // Animación visual del botón seleccionado
         foreach (Button btn in todosLosBotonesMenu)
         {
             if (btn == null || !btn.gameObject.activeInHierarchy) continue;
@@ -237,21 +254,39 @@ public class MenuController : MonoBehaviour
         EventSystem.current.SetSelectedGameObject(objetivo);
     }
 
+    public void AbrirAjustesAudio()
+    {
+        AudioManager.Instance?.PlayUiClic();
+        if (panelCreditos != null) panelCreditos.SetActive(false);
+        if (panelAjustesAudio != null) panelAjustesAudio.SetActive(true);
+    }
+
+    public void CerrarAjustesAudio()
+    {
+        AudioManager.Instance?.PlayUiClic();
+        if (panelAjustesAudio != null) panelAjustesAudio.SetActive(false);
+        SeleccionarObjetoUI(botonAbrirAjustesMando != null ? botonAbrirAjustesMando : botonInicialMando);
+    }
+
     public void AbrirCreditos()
     {
+        AudioManager.Instance?.PlayUiClic();
         frameAperturaCreditos = Time.frameCount;
+        if (panelAjustesAudio != null) panelAjustesAudio.SetActive(false);
         if (panelCreditos != null) panelCreditos.SetActive(true);
         if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
     }
 
     public void CerrarCreditos()
     {
+        AudioManager.Instance?.PlayUiClic();
         if (panelCreditos != null) panelCreditos.SetActive(false);
         SeleccionarObjetoUI(botonAbrirCreditosMando != null ? botonAbrirCreditosMando : botonInicialMando);
     }
 
     public void PlayGame()
     {
+        AudioManager.Instance?.PlayUiClic();
         string escenaObjetivo = "Level01_Sotano";
         if (escenasNiveles != null && indiceNivelSeleccionado < escenasNiveles.Length)
         {
@@ -263,6 +298,7 @@ public class MenuController : MonoBehaviour
 
     public void CambiarNivel()
     {
+        AudioManager.Instance?.PlayUiClic();
         if (escenasNiveles == null || escenasNiveles.Length == 0) return;
 
         int nivelMaxDesbloqueado = PlayerPrefs.GetInt("LabCo_NivelMaxDesbloqueado", 1);
@@ -290,6 +326,7 @@ public class MenuController : MonoBehaviour
 
     public void ExitGame()
     {
+        AudioManager.Instance?.PlayUiClic();
         Debug.Log("Cerrando Lab & co...");
 
 #if UNITY_EDITOR
