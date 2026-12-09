@@ -90,7 +90,6 @@ public class GameOverManager : MonoBehaviour
     {
         if (gameOverPanel == null) return;
 
-        // 1. Estirar y centrar el fondo oscuro a toda la pantalla
         RectTransform rtPanel = gameOverPanel.GetComponent<RectTransform>();
         if (rtPanel != null)
         {
@@ -101,13 +100,11 @@ public class GameOverManager : MonoBehaviour
             rtPanel.sizeDelta = Vector2.zero;
         }
 
-        // 2. Centrar título principal (GAME OVER / ¡NIVEL SUPERADO!)
         if (tituloPanel != null)
         {
             CentrarTexto(tituloPanel, 175f, 920f, 100f);
         }
 
-        // 3. Centrar textos de mensaje y limpiar márgenes internos desplazados
         if (gameOverMessage != null)
         {
             TMP_Text txt = gameOverMessage.GetComponent<TMP_Text>();
@@ -125,7 +122,6 @@ public class GameOverManager : MonoBehaviour
             CentrarTexto(mensajeFinal, 80f, 860f, 90f);
         }
 
-        // 4. Centrar horizontalmente todos los botones en X = 0
         foreach (Button btn in gameOverPanel.GetComponentsInChildren<Button>(true))
         {
             RectTransform rtBtn = btn.GetComponent<RectTransform>();
@@ -240,8 +236,10 @@ public class GameOverManager : MonoBehaviour
         gameOverPanel.SetActive(true);
 
         if (tituloPanel != null)
+        {
             tituloPanel.text = "GAME OVER";
-            tituloPanel.color = new Color(0.97f, 0.44f, 0.44f, 1f); // Rojo cora
+            tituloPanel.color = new Color(0.97f, 0.44f, 0.44f, 1f); // Rojo coral
+        }
 
         if (gameOverMessage != null)
             gameOverMessage.SetActive(true);
@@ -269,8 +267,10 @@ public class GameOverManager : MonoBehaviour
         gameOverPanel.SetActive(true);
 
         if (tituloPanel != null)
+        {
             tituloPanel.text = "¡NIVEL SUPERADO!";
             tituloPanel.color = new Color(0.29f, 0.87f, 0.50f, 1f); // Verde esmeralda
+        }
 
         if (gameOverMessage != null)
             gameOverMessage.SetActive(false);
@@ -308,7 +308,10 @@ public class GameOverManager : MonoBehaviour
     public void GoToMainMenu()
     {
         Time.timeScale = 1f;
-        SceneManager.LoadScene(mainMenuSceneName);
+        string escenaDestino = Application.CanStreamedLevelBeLoaded(mainMenuSceneName)
+            ? mainMenuSceneName
+            : "mainMenu";
+        SceneManager.LoadScene(escenaDestino);
     }
 
     // CONTINUAR AL SIGUIENTE NIVEL

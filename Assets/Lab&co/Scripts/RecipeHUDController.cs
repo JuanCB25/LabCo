@@ -29,6 +29,8 @@ public class RecipeHUDController : MonoBehaviour
 
     private void Awake()
     {
+        OcultarSeccionPuntosAntigua();
+        CompactarTarjetaRecetas();
         AplicarEscalaHUD();
         EstilizarTarjetaBase();
 
@@ -59,6 +61,59 @@ public class RecipeHUDController : MonoBehaviour
         }
     }
 
+    private void OcultarSeccionPuntosAntigua()
+    {
+        Transform divider = transform.Find("RecipeDivider");
+        if (divider != null)
+            divider.gameObject.SetActive(false);
+
+        Transform panel = transform.Find("IngredientsPanel");
+        if (panel != null)
+        {
+            Transform progress = panel.Find("RecipeProgress");
+            if (progress != null)
+                progress.gameObject.SetActive(false);
+        }
+    }
+
+    private void CompactarTarjetaRecetas()
+    {
+        RectTransform rtHUD = GetComponent<RectTransform>();
+        if (rtHUD != null)
+        {
+            rtHUD.sizeDelta = new Vector2(rtHUD.sizeDelta.x, 286f);
+        }
+
+        Transform panel = transform.Find("IngredientsPanel");
+        if (panel != null)
+        {
+            RectTransform rtPanel = panel.GetComponent<RectTransform>();
+            if (rtPanel != null)
+            {
+                rtPanel.anchorMin = new Vector2(0f, 1f);
+                rtPanel.anchorMax = new Vector2(1f, 1f);
+                rtPanel.pivot = new Vector2(0.5f, 1f);
+                rtPanel.anchoredPosition = new Vector2(0f, -64f);
+                rtPanel.sizeDelta = new Vector2(-20f, 212f);
+            }
+
+            float[] posicionesY = { -31f, -81f, -131f, -181f };
+            for (int i = 0; i < 4; i++)
+            {
+                Transform row = panel.Find($"IngredientRow_{i + 1}");
+                if (row != null)
+                {
+                    RectTransform rtRow = row.GetComponent<RectTransform>();
+                    if (rtRow != null)
+                    {
+                        rtRow.anchoredPosition = new Vector2(0f, posicionesY[i]);
+                        rtRow.sizeDelta = new Vector2(-10f, 44f);
+                    }
+                }
+            }
+        }
+    }
+
     private void AplicarEscalaHUD()
     {
         RectTransform rt = GetComponent<RectTransform>();
@@ -81,7 +136,7 @@ public class RecipeHUDController : MonoBehaviour
         Image fondoHUD = GetComponent<Image>();
         if (fondoHUD != null)
         {
-            fondoHUD.color = new Color(0.07f, 0.095f, 0.15f, 0.94f); // Azul pizarra oscuro
+            fondoHUD.color = new Color(0.07f, 0.095f, 0.15f, 0.94f);
         }
 
         Transform panel = transform.Find("IngredientsPanel");
@@ -99,7 +154,6 @@ public class RecipeHUDController : MonoBehaviour
     {
         if (tituloReceta == null) return;
 
-        // Crear o reutilizar banda de color detrás del título de la receta
         Transform tHeader = transform.Find("RecipeHeaderBg");
         if (tHeader == null)
         {
@@ -147,7 +201,6 @@ public class RecipeHUDController : MonoBehaviour
             fondoFila.color = new Color(0.15f, 0.20f, 0.30f, 0.96f);
         }
 
-        // Ocultar texto descriptivo largo (ya no hace falta leer texto)
         Transform tNombre = fila.transform.Find("IngredientName");
         if (tNombre != null)
         {
@@ -156,7 +209,6 @@ public class RecipeHUDController : MonoBehaviour
 
         TMP_FontAsset fuenteBase = tituloReceta != null ? tituloReceta.font : null;
 
-        // 1. Insignia con el número de paso (1, 2, 3, 4) a la izquierda
         Transform tCant = fila.transform.Find("IngredientQuantity");
         if (tCant != null)
         {
@@ -175,7 +227,7 @@ public class RecipeHUDController : MonoBehaviour
             {
                 if (fuenteBase != null) txtCant.font = fuenteBase;
                 txtCant.margin = Vector4.zero;
-                txtCant.color = new Color(0.98f, 0.80f, 0.08f, 1f); // Amarillo precaución
+                txtCant.color = new Color(0.98f, 0.80f, 0.08f, 1f);
                 txtCant.enableAutoSizing = true;
                 txtCant.fontSizeMin = 14f;
                 txtCant.fontSizeMax = 20f;
@@ -186,7 +238,6 @@ public class RecipeHUDController : MonoBehaviour
             }
         }
 
-        // 2. Icono Principal grande y centrado
         Transform tIcon = fila.transform.Find("IngredientIcon");
         if (tIcon != null)
         {
@@ -214,7 +265,6 @@ public class RecipeHUDController : MonoBehaviour
             }
         }
 
-        // 3. Símbolo conector (+ o →) para pasos combinados o acción
         Transform tOp = fila.transform.Find("OperatorSymbol");
         if (tOp == null)
         {
@@ -241,7 +291,6 @@ public class RecipeHUDController : MonoBehaviour
         txtOp.raycastTarget = false;
         textoOperador[indice] = txtOp;
 
-        // 4. Segundo Icono (cuando un paso lleva 2 elementos lado a lado)
         Transform tIcon2 = fila.transform.Find("IngredientIcon2");
         if (tIcon2 == null)
         {
@@ -281,7 +330,7 @@ public class RecipeHUDController : MonoBehaviour
         {
             case OrderManager.TipoReceta.CompuestoEstandar:
                 if (tituloReceta != null) tituloReceta.text = "RECETA 001\n<size=72%>ESTÁNDAR</size>";
-                if (fondoHeaderTitulo != null) fondoHeaderTitulo.color = new Color(0.02f, 0.55f, 0.80f, 1f); // Azul cian
+                if (fondoHeaderTitulo != null) fondoHeaderTitulo.color = new Color(0.02f, 0.55f, 0.80f, 1f);
 
                 ConfigurarFilaVisual(0, "1", "", spriteMatraz, null);
                 ConfigurarFilaVisual(1, "2", "+", spriteReactivoVerde, null);
@@ -291,7 +340,7 @@ public class RecipeHUDController : MonoBehaviour
 
             case OrderManager.TipoReceta.SintesisBinaria:
                 if (tituloReceta != null) tituloReceta.text = "RECETA 002\n<size=72%>BINARIA</size>";
-                if (fondoHeaderTitulo != null) fondoHeaderTitulo.color = new Color(0.58f, 0.20f, 0.78f, 1f); // Violeta
+                if (fondoHeaderTitulo != null) fondoHeaderTitulo.color = new Color(0.58f, 0.20f, 0.78f, 1f);
 
                 ConfigurarFilaVisual(0, "1", "", spriteMatraz, null);
                 ConfigurarFilaVisual(1, "2", "+", spriteReactivoVerde, spriteReactivoAzul);
@@ -301,7 +350,7 @@ public class RecipeHUDController : MonoBehaviour
 
             case OrderManager.TipoReceta.SueroCatalizado:
                 if (tituloReceta != null) tituloReceta.text = "RECETA 003\n<size=72%>CATALIZADA</size>";
-                if (fondoHeaderTitulo != null) fondoHeaderTitulo.color = new Color(0.82f, 0.48f, 0.04f, 1f); // Ámbar dorado
+                if (fondoHeaderTitulo != null) fondoHeaderTitulo.color = new Color(0.82f, 0.48f, 0.04f, 1f);
 
                 ConfigurarFilaVisual(0, "1", "", spriteMatraz, null);
                 ConfigurarFilaVisual(1, "2", "+", spriteReactivoVerde, null);

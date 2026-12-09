@@ -734,4 +734,135 @@ public static class PrepararSpriteBoton
         EditorSceneManager.MarkSceneDirty(hud.gameObject.scene);
         Debug.Log("[Lab & Co] ¡Los 5 iconos visuales se han asignado al HUD de Recetas! Guarda con Ctrl + S.");
     }
+    [MenuItem("Lab & Co/5. Crear Marcador LED en Pared (Nivel Actual)", false, 14)]
+    public static void CrearMarcadorPared()
+    {
+        OrderManager orderManager = Object.FindFirstObjectByType<OrderManager>();
+        if (orderManager == null)
+        {
+            EditorUtility.DisplayDialog("Lab & Co", "Abre primero una escena de nivel (Level01_Sotano o Level02_Sotano).", "Vale");
+            return;
+        }
+
+        GameObject existente = GameObject.Find("MarcadorPared");
+        if (existente != null)
+        {
+            Undo.DestroyObjectImmediate(existente);
+        }
+
+        TMP_FontAsset fuenteLabCo = BuscarFuenteLabCo();
+
+        // Raíz montada en la pared derecha (x=9.68), justo encima/detrás de la caja de entrega
+        GameObject raiz = new GameObject("MarcadorPared");
+        Undo.RegisterCreatedObjectUndo(raiz, "Crear MarcadorPared");
+        raiz.transform.position = new Vector3(9.66f, 5.15f, -4.35f);
+        raiz.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+
+        // 1. Carcasa metálica exterior
+        GameObject carcasa = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        carcasa.name = "CarcasaMonitor";
+        carcasa.transform.SetParent(raiz.transform, false);
+        carcasa.transform.localPosition = Vector3.zero;
+        carcasa.transform.localScale = new Vector3(3.4f, 1.85f, 0.16f);
+        Object.DestroyImmediate(carcasa.GetComponent<Collider>());
+        PintarCuboEditor(carcasa, new Color(0.11f, 0.14f, 0.20f, 1f));
+
+        // 2. Marco LED luminoso
+        GameObject marco = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        marco.name = "MarcoLED";
+        marco.transform.SetParent(raiz.transform, false);
+        marco.transform.localPosition = new Vector3(0f, 0f, -0.04f);
+        marco.transform.localScale = new Vector3(3.24f, 1.69f, 0.12f);
+        Object.DestroyImmediate(marco.GetComponent<Collider>());
+        PintarCuboEditor(marco, new Color(0f, 0.83f, 1f, 1f));
+
+        // 3. Pantalla interior oscura
+        GameObject pantalla = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        pantalla.name = "PantallaFondo";
+        pantalla.transform.SetParent(raiz.transform, false);
+        pantalla.transform.localPosition = new Vector3(0f, 0f, -0.07f);
+        pantalla.transform.localScale = new Vector3(3.08f, 1.53f, 0.10f);
+        Object.DestroyImmediate(pantalla.GetComponent<Collider>());
+        PintarCuboEditor(pantalla, new Color(0.05f, 0.07f, 0.11f, 1f));
+
+        // 4. Carril oscuro de la barra de progreso
+        GameObject fondoBarra = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        fondoBarra.name = "FondoBarraProgreso";
+        fondoBarra.transform.SetParent(raiz.transform, false);
+        fondoBarra.transform.localPosition = new Vector3(0f, -0.18f, -0.10f);
+        fondoBarra.transform.localScale = new Vector3(2.70f, 0.18f, 0.06f);
+        Object.DestroyImmediate(fondoBarra.GetComponent<Collider>());
+        PintarCuboEditor(fondoBarra, new Color(0.14f, 0.19f, 0.28f, 1f));
+
+        // 5. Pivote izquierdo + relleno luminoso de la barra de progreso
+        GameObject pivoteBarra = new GameObject("PivoteBarraProgreso");
+        pivoteBarra.transform.SetParent(raiz.transform, false);
+        pivoteBarra.transform.localPosition = new Vector3(-1.33f, -0.18f, -0.12f);
+        pivoteBarra.transform.localScale = new Vector3(0.001f, 1f, 1f);
+
+        GameObject rellenoBarra = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        rellenoBarra.name = "RellenoBarraProgreso";
+        rellenoBarra.transform.SetParent(pivoteBarra.transform, false);
+        rellenoBarra.transform.localPosition = new Vector3(1.33f, 0f, 0f);
+        rellenoBarra.transform.localScale = new Vector3(2.66f, 0.14f, 0.06f);
+        Object.DestroyImmediate(rellenoBarra.GetComponent<Collider>());
+        PintarCuboEditor(rellenoBarra, new Color(0f, 0.83f, 1f, 1f));
+
+        // 6. Texto 3D principal (Puntos / Objetivo)
+        TextMeshPro tmpPuntos = CrearTexto3DMonitor(
+            raiz.transform, "TextoPuntos", "0 / 200 PTS",
+            new Vector3(0f, 0.34f, -0.14f), new Vector2(2.9f, 0.75f), 4.6f, fuenteLabCo
+        );
+
+        // 7. Texto 3D secundario (Racha / Demanda Urgente)
+        TextMeshPro tmpEstado = CrearTexto3DMonitor(
+            raiz.transform, "TextoEstado", "RACHA: 0 (+0 PTS)",
+            new Vector3(0f, -0.52f, -0.14f), new Vector2(2.9f, 0.45f), 2.3f, fuenteLabCo
+        );
+
+        // 8. Conectar componente MarcadorPared
+        MarcadorPared marcador = raiz.AddComponent<MarcadorPared>();
+        SerializedObject so = new SerializedObject(marcador);
+        so.FindProperty("textoPuntos").objectReferenceValue = tmpPuntos;
+        so.FindProperty("textoEstado").objectReferenceValue = tmpEstado;
+        so.FindProperty("pivoteBarraProgreso").objectReferenceValue = pivoteBarra.transform;
+        so.FindProperty("rendererMarco").objectReferenceValue = marco.GetComponent<MeshRenderer>();
+        so.FindProperty("rendererBarra").objectReferenceValue = rellenoBarra.GetComponent<MeshRenderer>();
+        so.ApplyModifiedProperties();
+
+        Selection.activeGameObject = raiz;
+        EditorSceneManager.MarkSceneDirty(raiz.scene);
+        Debug.Log("[Lab & Co] ¡Marcador LED creado en la pared junto a la caja de entrega! Guarda con Ctrl + S.");
+    }
+
+    private static TextMeshPro CrearTexto3DMonitor(Transform padre, string nombre, string textoInicial, Vector3 posLocal, Vector2 tamano, float fontSize, TMP_FontAsset fuente)
+    {
+        GameObject go = new GameObject(nombre);
+        go.transform.SetParent(padre, false);
+        go.transform.localPosition = posLocal;
+        go.transform.localRotation = Quaternion.identity;
+
+        TextMeshPro tmp = go.AddComponent<TextMeshPro>();
+        if (fuente != null) tmp.font = fuente;
+        tmp.text = textoInicial;
+        tmp.fontSize = fontSize;
+        tmp.fontStyle = FontStyles.Bold;
+        tmp.alignment = TextAlignmentOptions.Center;
+        tmp.color = Color.white;
+        tmp.textWrappingMode = TextWrappingModes.NoWrap;
+
+        RectTransform rt = tmp.GetComponent<RectTransform>();
+        rt.sizeDelta = tamano;
+
+        return tmp;
+    }
+
+    private static void PintarCuboEditor(GameObject cubo, Color color)
+    {
+        MeshRenderer mr = cubo.GetComponent<MeshRenderer>();
+        if (mr == null) return;
+        Material mat = new Material(mr.sharedMaterial);
+        mat.SetColor("_BaseColor", color);
+        mr.sharedMaterial = mat;
+    }
 }
