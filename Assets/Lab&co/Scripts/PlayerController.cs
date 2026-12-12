@@ -25,6 +25,10 @@ public class PlayerController : MonoBehaviour
     [Tooltip("Inercia residual tras acabar el impulso (0 = frena en seco, 0.85 = derrape largo)")]
     [Range(0f, 0.95f)] [SerializeField] private float inerciaPostDash = 0.72f;
 
+    [Header("Orientación del Movimiento")]
+    [Tooltip("Si está activo, arriba/abajo/izquierda/derecha mueven al personaje EXACTAMENTE en esa dirección de la pantalla, compensando la perspectiva e inclinación de la cámara")]
+    [SerializeField] private bool alinearConPantalla = true;
+
     [Header("Mando (Jugador 2)")]
     [SerializeField] private float deadzoneMando = 0.2f;
 
@@ -252,6 +256,12 @@ public class PlayerController : MonoBehaviour
             return new Vector3(horizontal, 0f, vertical);
         }
 
+        if (alinearConPantalla)
+        {
+            Vector3 direccionPantalla = CalcularDireccionAlineadaConPantalla(horizontal, vertical);
+            if (direccionPantalla != Vector3.zero) return direccionPantalla;
+        }
+
         Vector3 adelanteCamara = camaraReferencia.forward;
         adelanteCamara.y = 0f;
         if (adelanteCamara.sqrMagnitude > 0.001f) adelanteCamara.Normalize();
@@ -261,6 +271,41 @@ public class PlayerController : MonoBehaviour
         if (derechaCamara.sqrMagnitude > 0.001f) derechaCamara.Normalize();
 
         return adelanteCamara * vertical + derechaCamara * horizontal;
+    }
+
+    // Convierte la entrada (arriba/abajo/izq/der) en la dirección del suelo que, vista por la
+    // cámara, avanza exactamente en esa dirección de la pantalla. Se calcula proyectando al
+    // jugador y un punto desplazado en pantalla sobre el plano del suelo, así se corrige la
+    // perspectiva (el FOV) y la inclinación de la cámara.
+    private Vector3 CalcularDireccionAlineadaConPantalla(float horizontal, float vertical)
+    {
+        Vector2 entrada = new Vector2(horizontal, vertical);
+        float magnitud = Mathf.Min(entrada.magnitude, 1f);
+        if (magnitud < 0.001f) return Vector3.zero;
+
+        Camera cam = camaraReferencia != null ? camaraReferencia.GetComponent<Camera>() : null;
+        if (cam == null) cam = Camera.main;
+        if (cam == null) return Vector3.zero;
+
+        Vector3 pies = transform.position;
+        Vector3 pantalla = cam.WorldToScreenPoint(pies);
+        if (pantalla.z <= 0f) return Vector3.zero;
+
+        Vector2 dir = entrada.normalized;
+        Vector3 pantallaDestino = pantalla + new Vector3(dir.x, dir.y, 0f) * 40f;
+
+        Plane suelo = new Plane(Vector3.up, pies);
+        Ray rayoA = cam.ScreenPointToRay(pantalla);
+        Ray rayoB = cam.ScreenPointToRay(pantallaDestino);
+
+        if (!suelo.Raycast(rayoA, out float distanciaA) || !suelo.Raycast(rayoB, out float distanciaB))
+            return Vector3.zero;
+
+        Vector3 movimiento = rayoB.GetPoint(distanciaB) - rayoA.GetPoint(distanciaA);
+        movimiento.y = 0f;
+        if (movimiento.sqrMagnitude < 0.00001f) return Vector3.zero;
+
+        return movimiento.normalized * magnitud;
     }
 
     private void OnControllerColliderHit(ControllerColliderHit hit)
