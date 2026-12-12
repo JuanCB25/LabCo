@@ -151,9 +151,11 @@ MonoBehaviour:
   escenasNiveles:
   - Level01_Sotano
   - Level02_Sotano
+  - Level03_Nave
   nombresNiveles:
   - "NIVEL 1: S\xD3TANO"
   - "NIVEL 2: S\xD3TANO"
+  - "NIVEL 3: NAVE"
   textoBotonNivel: {fileID: 592058415}
   tituloTransform: {fileID: 1070772261}
   botonInicialMando: {fileID: 1286226668}

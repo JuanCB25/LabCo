@@ -5198,7 +5198,7 @@ MonoBehaviour:
   botonContinuar: {fileID: 145273477}
   mensajeFinal: {fileID: 0}
   mainMenuSceneName: MainMenu
-  siguienteNivelSceneName: mainMenu
+  siguienteNivelSceneName: Level03_Nave
   nivelActual: 2
   gameOverMessage: {fileID: 0}
   levelCompleteMessage: {fileID: 0}

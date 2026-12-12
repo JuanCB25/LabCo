@@ -9,8 +9,8 @@ using UnityEngine.UI;
 public class MenuController : MonoBehaviour
 {
     [Header("Escenas de Niveles")]
-    [SerializeField] private string[] escenasNiveles = { "Level01_Sotano", "Level02_Sotano" };
-    [SerializeField] private string[] nombresNiveles = { "NIVEL 1: SÓTANO", "NIVEL 2: SÓTANO" };
+    [SerializeField] private string[] escenasNiveles = { "Level01_Sotano", "Level02_Sotano", "Level03_Nave" };
+    [SerializeField] private string[] nombresNiveles = { "NIVEL 1: SÓTANO", "NIVEL 2: SÓTANO", "NIVEL 3: NAVE" };
 
     [Header("Referencias UI Opcionales")]
     [SerializeField] private TMP_Text textoBotonNivel;
